@@ -26,15 +26,93 @@ function mountain(world, x, z, base, fn, place, terrain = 'snow') {
 }
 
 function tree(w, x, y, z, kind, s = 1) {
+  const spin = hash(x, z) * 6;
   if (kind === 'pine') {
-    w.box(x, y, z, 0.12 * s, 0.25 * s, 0.12 * s, 'wood');
-    w.lathe(x, y, z, [[0.38 * s, 0.2 * s], [0.12 * s, 0.75 * s]], 'pine', 6, hash(x, z));
-    w.lathe(x, y, z, [[0.28 * s, 0.6 * s], [0, 1.2 * s]], 'pine', 6, hash(x, z));
+    w.box(x, y, z, 0.1 * s, 0.3 * s, 0.1 * s, 'wood');
+    for (const [r, h, t] of [[0.36, 0.18, 0.55], [0.28, 0.48, 0.5], [0.18, 0.78, 0.5]]) {
+      w.lathe(x, y, z, [[r * 0.72 * s, h * s], [0.02, (h + t) * s]], 'pine', 6, spin);
+      for (let i = 0; i < 3; i++) w.card('pineCard', x, y + (h - 0.1) * s, z, r * 2.5 * s, t * 1.25 * s, spin + (i * Math.PI) / 3, 0, 0.98);
+    }
     return;
   }
-  w.box(x, y, z, 0.14 * s, 0.5 * s, 0.14 * s, 'wood');
-  w.lathe(x, y, z, [[0.12 * s, 0.4 * s], [0.42 * s, 0.6 * s], [0.46 * s, 0.85 * s], [0.28 * s, 1.15 * s], [0, 1.25 * s]], kind, 7, hash(x, z));
+  w.lathe(x, y, z, [[0.1 * s, 0], [0.055 * s, 0.25 * s], [0.06 * s, 0.62 * s]], 'wood', 5, spin);
+  w.lathe(x, y, z, [[0.1 * s, 0.5 * s], [0.31 * s, 0.68 * s], [0.34 * s, 0.9 * s], [0.18 * s, 1.14 * s], [0, 1.2 * s]], kind, 7, spin);
+  const card = kind === 'jewelLeaf' ? 'jewelCard' : `${kind}Card`;
+  for (let i = 0; i < 7; i++) {
+    const a = spin + i * 0.9, r = i < 6 ? 0.19 * s : 0;
+    w.card(card, x + Math.cos(a) * r, y + (0.42 + (i % 3) * 0.13) * s, z + Math.sin(a) * r, 0.82 * s, 0.74 * s, a + 1.2, 0.12 * ((i % 3) - 1), 0.92 + (i % 3) * 0.07);
+  }
 }
+
+const tuft = (w, x, y, z, s = 1) => { for (const a of [0.4, 2.0]) w.card('tuft', x, y - 0.02, z, 0.34 * s, 0.24 * s, a + hash(x, z) * 3); };
+
+function lantern(w, x, y, z, s = 1) {
+  w.box(x, y, z, 0.24 * s, 0.1 * s, 0.24 * s, 'terrace');
+  w.box(x, y + 0.1 * s, z, 0.09 * s, 0.42 * s, 0.09 * s, 'red');
+  w.box(x, y + 0.52 * s, z, 0.2 * s, 0.2 * s, 0.2 * s, 'facadeGold', 'gold');
+  w.roof(x, y + 0.72 * s, z, 0.2 * s, 0.2 * s, 'roofTeal', 0.2 * s, 0.06 * s);
+}
+
+// Prayer flags between two poles.
+function flags(w, x0, z0, x1, z1, y, tall = 1.5) {
+  for (const [x, z] of [[x0, z0], [x1, z1]]) { w.box(x, y, z, 0.07, tall, 0.07, 'wood'); w.lathe(x, y + tall, z, [[0.07, 0], [0, 0.14]], 'gold', 6); }
+  const n = 4, dir = Math.atan2(z1 - z0, x1 - x0), len = Math.hypot(x1 - x0, z1 - z0) / n;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, sag = Math.sin(t * Math.PI) * 0.22;
+    w.card('flags', x0 + (x1 - x0) * t, y + tall - 0.36 - sag, z0 + (z1 - z0) * t, len, 0.3, dir, 0.12);
+  }
+}
+
+// Small landmarks the walker can stop at.
+const THINGS = {
+  wheel(w, x, y, z) {
+    w.box(x, y, z, 0.8, 0.14, 0.8, 'terrace');
+    for (const s of [-1, 1]) w.box(x + s * 0.34, y + 0.14, z, 0.08, 1.05, 0.08, 'red');
+    w.lathe(x, y + 0.26, z, [[0.05, 0], [0.24, 0.05], [0.24, 0.62], [0.05, 0.68], [0.03, 0.9]], 'gold', 12);
+    w.roof(x, y + 1.18, z, 0.8, 0.5, 'roofRed', 0.4, 0.12);
+  },
+  stupa(w, x, y, z) { stupa(w, x, y, z, 0.8); },
+  spring(w, x, y, z) {
+    w.lathe(x, y, z, [[0.5, 0], [0.52, 0.16], [0.42, 0.17], [0.4, 0.1]], 'terrace', 10);
+    w.lathe(x, y, z, [[0.42, 0.11], [0, 0.12]], 'river', 10);
+    w.lathe(x - 0.1, y, z - 0.42, [[0.3, 0], [0.26, 0.4], [0.12, 0.7], [0, 0.75]], 'rock', 6);
+    w.box(x - 0.05, y + 0.42, z - 0.14, 0.1, 0.06, 0.22, 'emerald');
+  },
+  cave(w, x, y, z) {
+    w.frustum(x, y, z - 0.1, 1.5, 1.2, 1, 0.8, 0.8, 'rock', null); w.frustum(x, y + 0.8, z - 0.1, 1, 0.8, 0.2, 0.2, 0.55, 'snowRock', null);
+    w.box(x, y, z + 0.42, 0.5, 0.58, 0.16, 'black'); w.box(x, y + 0.58, z + 0.44, 0.7, 0.1, 0.2, 'wood');
+  },
+  bed(w, x, y, z) {
+    w.box(x, y, z, 1.1, 0.12, 1.7, 'pearl'); w.box(x, y + 0.12, z, 0.72, 0.14, 1.45, 'red', 'coral'); w.box(x, y + 0.26, z - 0.56, 0.5, 0.09, 0.26, 'white');
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { w.box(x + a * 0.52, y + 0.12, z + b * 0.8, 0.07, b < 0 ? 1 : 0.55, 0.07, 'gold'); w.lathe(x + a * 0.52, y + (b < 0 ? 1.12 : 0.67), z + b * 0.8, [[0.07, 0], [0.08, 0.06], [0, 0.18]], 'turquoise', 8); }
+    w.box(x, y + 0.35, z - 0.8, 1, 0.55, 0.05, 'lapis', 'gold');
+  },
+  nap(w, x, y, z) {
+    w.box(x, y, z, 0.9, 0.16, 1.2, 'wood'); w.box(x, y + 0.16, z, 0.74, 0.1, 1.05, 'turquoise', 'yellow'); w.box(x, y + 0.26, z - 0.38, 0.5, 0.08, 0.22, 'white');
+    for (const s of [-1, 1]) w.box(x + s * 0.44, y, z - 0.55, 0.07, 1.4, 0.07, 'wood');
+    w.frustum(x, y + 1.36, z - 0.1, 1.1, 1.2, 0.9, 0.2, 0.3, 'roofBlue', 'roofBlue');
+  },
+  moon(w, x, y, z) {
+    w.lathe(x, y, z, [[0.42, 0], [0.38, 0.12], [0.2, 0.18]], 'terrace', 8);
+    for (let i = 0; i < 9; i++) { const a = 0.6 + (i / 8) * 4.2, r = 0.34, k = Math.sin((i / 8) * Math.PI); w.box(x + Math.cos(a) * r, y + 0.64 + Math.sin(a) * r, z, 0.09 + k * 0.1, 0.09 + k * 0.1, 0.1, 'silver'); }
+  },
+  flags(w, x, y, z) { w.lathe(x, y, z, [[0.4, 0], [0.32, 0.2], [0.14, 0.36], [0, 0.4]], 'rock', 7); flags(w, x - 1.1, z - 0.7, x + 1.1, z + 0.5, y, 1.5); },
+  arch(w, x, y, z) {
+    for (const s of [-1, 1]) { w.box(x + s * 0.7, y, z, 0.26, 1.7, 0.26, 'red'); w.box(x + s * 0.7, y, z, 0.36, 0.2, 0.36, 'terrace'); }
+    w.box(x, y + 1.7, z, 1.9, 0.2, 0.34, 'gold'); w.roof(x, y + 1.9, z, 1.7, 0.4, 'roofTeal', 0.5, 0.2); wheel(w, x, y + 2.36, z, 0.55, false);
+  },
+  bell(w, x, y, z) {
+    w.box(x, y, z, 1, 0.14, 1, 'terrace');
+    for (const s of [-1, 1]) w.box(x + s * 0.4, y + 0.14, z, 0.1, 1.3, 0.1, 'red');
+    w.box(x, y + 1.4, z, 1.1, 0.12, 0.16, 'red'); w.roof(x, y + 1.52, z, 1, 0.5, 'roofGold', 0.4, 0.14);
+    w.lathe(x, y + 0.5, z, [[0.3, 0], [0.26, 0.1], [0.22, 0.55], [0.1, 0.74], [0, 0.78]], 'emerald', 12);
+  },
+  lamps(w, x, y, z) {
+    w.box(x, y, z, 1, 0.5, 0.6, 'red', 'gold');
+    for (let i = 0; i < 6; i++) { const a = x - 0.35 + (i % 3) * 0.35, b = z - 0.14 + Math.floor(i / 3) * 0.28; w.lathe(a, y + 0.5, b, [[0.07, 0], [0.03, 0.05], [0.09, 0.14]], 'gold', 7); }
+  },
+  statue(w, x, y, z) { stupa(w, x, y, z, 0.6); },
+};
 
 function house(w, x, y, z, s, roof, turn) {
   const a = turn ? [s, s * 0.72] : [s * 0.72, s];
@@ -105,10 +183,70 @@ function mandala(w, x, y, z, s, place) {
   w.solid(place, x, y, z, 7 * s, h - y + 1, 7 * s);
 }
 
+// People met on the way. Skins, clothes and hair are indexes into people.js.
+const who = (robe, color, trim, hair, hairColor, skin, more = {}) => ({ robe, color, trim, hair, hairColor, skin, mala: false, ...more });
+
+// id, petal (0 is east, then clockwise: 2 south, 4 west, 6 north), distance from the centre, sideways, details
+export const KINGDOM_SPOTS = [
+  ['guardian', 2, 20.4, 1.2, { onPath: true, who: who('chuba', 7, 3, 'topknot', 0, 3, { armor: true, spear: true, beard: 'short' }) }],
+  ['flute', 2, 17.6, 1.2, { onPath: true, who: who('tunic', 4, 3, 'curly', 2, 2, { holds: 'lute' }), act: 'music' }],
+  ['shepherd', 2, 14, -2, { who: who('tunic', 5, 1, 'short', 1, 3, { hat: 'felt', holds: 'staff' }) }],
+  ['villages', 2, 11.8, 1.6, { place: true, who: who('dress', 6, 0, 'braids', 0, 2, { lady: true, holds: 'basket' }) }],
+  ['innerRing', 2, 8, 1.2, { place: true, onPath: true, who: who('chuba', 9, 1, 'bob', 6, 1, { holds: 'staff', beard: 'long' }) }],
+  ['bridge', 1.62, 13.8, 0, { onPath: true, who: who('dress', 8, 3, 'bun', 4, 1, { lady: true }) }],
+  ['weaver', 1, 14, 2, { who: who('dress', 1, 3, 'bun', 6, 2, { lady: true }) }],
+  ['principalities', 1, 11.8, 0, { place: true, onPath: true, who: who('chuba', 3, 2, 'topknot', 0, 1, { hat: 'crown', beard: 'short' }) }],
+  ['wheel', 0, 11.6, -1.6, { thing: 'wheel', act: 'wheel' }],
+  ['breath', 0, 16, 1, { thing: 'spring', act: 'breathe' }],
+  ['motive', 7, 14, 1, { thing: 'stupa', act: 'bell' }],
+  ['petals', 7, 11.6, -1, { place: true, who: who('monk', 2, 3, 'shaved', 0, 2) }],
+  ['flags', 6, 14, -2, { thing: 'flags' }],
+  ['snowRing', 6, 17.4, 0, { place: true, onPath: true, who: who('chuba', 0, 6, 'long', 7, 0, { hat: 'hood', lady: true }) }],
+  ['cave', 5, 14.2, 2, { thing: 'cave' }],
+  ['yogini', 5, 14.2, -2, { who: who('yogi', 0, 1, 'long', 0, 3, { lady: true }), pose: 'sit' }],
+  ['moon', 4, 15, -2, { thing: 'moon' }],
+  ['rivers', 4, 11.6, -1.6, { place: true, who: who('tunic', 6, 0, 'short', 3, 1, { holds: 'staff' }) }],
+  ['nap', 3, 14, 1.6, { thing: 'nap', act: 'night' }],
+  ['kalapa', 2, 3.6, 0, { place: true, thing: null, enter: 'kalapa', onPath: true }],
+];
+
+export const KALAPA_SPOTS = [
+  ['walls', 2, 14, { place: true, who: who('chuba', 1, 3, 'short', 0, 2, { hat: 'helmet', armor: true, spear: true }) }],
+  ['malaMaker', 2, 11, { who: who('chuba', 5, 3, 'shaved', 6, 3, { beard: 'long', mala: true, beads: 1 }), gift: 'mala' }],
+  ['crystalKeeper', -2, 11, { who: who('dress', 0, 7, 'long', 7, 1, { lady: true, mala: true, stone: 0 }), gift: 'crystal' }],
+  ['maskMaker', 11, 2, { who: who('dress', 7, 8, 'bun', 1, 2, { lady: true }), gift: 'mask' }],
+  ['king', -2, 8, { place: true, mark: [0, 4.3, 7.5] }],
+  ['minister', -3, 6, { who: who('chuba', 2, 3, 'topknot', 6, 1, { beard: 'long', holds: 'book' }) }],
+  ['palace', 0, 5, { place: true }],
+  ['pavilions', -3, 9, { place: true, who: who('dress', 8, 4, 'bob', 0, 1, { lady: true, hat: 'flowers' }) }],
+  ['dancer', 6, 2, { who: who('dress', 5, 3, 'topknot', 0, 2, { lady: true, hat: 'crown' }), pose: 'dance', act: 'dance' }],
+  ['child', 9, 2, { who: who('tunic', 3, 1, 'curly', 1, 3), scale: 0.72 }],
+  ['scribe', -11, 2, { who: who('chuba', 6, 0, 'bun', 0, 2, { holds: 'book', lady: true }), act: 'journal' }],
+  ['stargazer', -6, -2, { who: who('chuba', 9, 3, 'long', 6, 0, { beard: 'long', hat: 'felt' }), act: 'daynight' }],
+  ['musician', -2, -11, { who: who('chuba', 4, 3, 'short', 0, 4, { holds: 'lute' }), act: 'music' }],
+  ['tailor', 2, -11, { who: who('dress', 3, 6, 'braids', 3, 1, { lady: true }), act: 'look' }],
+  ['bell', 3, -9, { thing: 'bell', act: 'bell' }],
+  ['lamps', -3, -9, { thing: 'lamps', act: 'lamps' }],
+  ['treasures', 9, -9, { place: true, mark: [10, 5.4, -10] }],
+  ['vase', 11, -9, {}],
+  ['nearLake', 14, 2, { place: true, who: who('tunic', 6, 3, 'short', 0, 3, { hat: 'felt', holds: 'staff' }), act: 'ferry', to: [-14, 1] }],
+  ['lotusLake', -14, 2, { place: true, who: who('tunic', 5, 0, 'braids', 0, 2, { lady: true, holds: 'staff' }), act: 'ferry', to: [14, 1] }],
+  ['elephant', -4, 13, { who: who('tunic', 0, 1, 'short', 0, 4, { holds: 'staff' }) }],
+  ['grove', 3, 15, { place: true, who: who('monk', 2, 3, 'shaved', 6, 3, { beard: 'short' }) }],
+  ['mandala', 0, 16, { place: true, act: 'sit', mark: [0, 6.4, 20] }],
+  ['laterMandalas', -9, 20, { mark: [-9, 3, 18] }],
+  ['dream', 0, 25, { thing: 'bed', act: 'practice', big: true }],
+  ['peaks', 1, -14, { place: true, who: who('yogi', 0, 1, 'topknot', 0, 3, { beard: 'long' }) }],
+  ['bhadrapala', -9, -17, { up: 2.2 }], ['manjushri', -5, -19, { up: 2.2 }], ['tara', 0, -18, { up: 2.2 }], ['vajrapani', 5, -19, { up: 2.2 }], ['maitreya', 9, -17, { up: 2.2 }],
+  ['stupa', 16, -12, { act: 'sit', mark: [16, 3.6, -13] }],
+  ['leave', -19, 12, { thing: 'arch', enter: 'kingdom' }],
+];
+
 // --------------------------------------------------------------------------
 // The kingdom: an eight-petalled lotus inside a ring of snow mountains.
 export function kingdom() {
   const w = new World(), R = 25, rand = rng(108);
+  const P = (k, s, l) => { const a = (k * TAU) / 8; return [Math.round(s * Math.cos(a) - l * Math.sin(a)), Math.round(s * Math.sin(a) + l * Math.cos(a))]; };
   const petalWidth = (s) => {
     const t = (s - 6.4) / 14.2;
     if (t <= 0 || t >= 1) return -1;
@@ -132,22 +270,31 @@ export function kingdom() {
 
   const green = [];
   for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) {
-    const { r, d, s, l } = petal(x, z);
+    const { r, k, d, s, l } = petal(x, z);
     if (r > R - 0.3 + hash(x, z, 3) * 0.6) continue;
     if (r <= 4.4) {
       w.setTile(x, z, { h: 2, top: r > 3.6 ? 'grass' : 'pearl', side: 'lotusCliff', place: 'kalapa', terrain: r > 3.6 ? 'meadow' : 'city' });
+    } else if (r <= 7 && Math.abs(l) < 0.8) {
+      // a pass through the inner mountains, one from every petal
+      w.setTile(x, z, { h: Math.round((1.25 + 0.75 * Math.min(1, (7.2 - r) / 2.6)) * 4) / 4, top: 'path', side: 'rock', place: 'innerRing', terrain: 'path' });
     } else if (r <= 7) {
       mountain(w, x, z, 1, (a, b) => range(a, b, 4.2, 7.3, 2.7, 10, 1), 'innerRing');
+    } else if (r > 19.6 && r < 23.4 && k === 2 && Math.abs(l) < 1.6) {
+      // the threshold: the only pass through the outer mountains
+      w.setTile(x, z, { h: 1.25, top: 'path', side: 'rock', place: 'snowRing', terrain: 'path' });
     } else if (r > 20.4) {
       mountain(w, x, z, 1, (a, b) => range(a, b, 20, 25.4, 5.4, 22, 2), 'snowRing');
     } else {
       const inside = petalWidth(s) - Math.abs(l);
       const gap = r * Math.sin(TAU / 16 - Math.abs(d));
       if (inside > 0) {
-        const rim = inside < 0.95, road = Math.abs(l) < 0.45 && !rim;
-        const top = isCity.has(`${x},${z}`) ? 'path' : rim ? 'lotus' : road ? 'path' : hash(x, z) > 0.72 ? 'meadow' : 'grass';
-        w.setTile(x, z, { h: rim ? 1.5 : 1.25, top, side: 'lotusCliff', place: isCity.has(`${x},${z}`) ? 'principalities' : 'petals', terrain: rim ? 'lotus' : road ? 'path' : 'meadow' });
+        const rim = inside < 0.95, road = Math.abs(l) < 0.8 && (!rim || s < 9);
+        const top = isCity.has(`${x},${z}`) ? 'path' : road ? 'path' : rim ? 'lotus' : hash(x, z) > 0.72 ? 'meadow' : 'grass';
+        w.setTile(x, z, { h: rim && !road ? 1.5 : 1.25, top, side: 'lotusCliff', place: isCity.has(`${x},${z}`) ? 'principalities' : 'petals', terrain: road ? 'path' : rim ? 'lotus' : 'meadow' });
         if (!rim && !road && !isCity.has(`${x},${z}`)) green.push([x, z]);
+      } else if (Math.abs(r - 13.8) < 0.8) {
+        // a road around the lotus, with a bridge over each river
+        w.setTile(x, z, gap < 0.75 ? { h: 1.25, top: 'wood', side: 'wood', place: 'rivers', terrain: 'bridge' } : { h: 1.25, top: 'path', side: 'cliff', place: 'rivers', terrain: 'path' });
       } else if (gap < 0.62) {
         w.setTile(x, z, { h: 0.4, top: 'river', side: 'cliff', place: 'rivers', terrain: 'river' });
       } else {
@@ -166,6 +313,19 @@ export function kingdom() {
     }
   }
 
+  // Places to stop at. Each takes the nearest free tile to where it is wanted.
+  const spots = KINGDOM_SPOTS.map(([id, k, s, l, more]) => {
+    const [x, z] = P(k, s, l);
+    let best = null, far = Infinity;
+    for (const t of w.tiles.values()) {
+      const d = Math.hypot(t.x - x, t.z - z);
+      if (d < far && !t.c && !t.spot && !isCity.has(`${t.x},${t.z}`) && ['meadow', 'path', 'lotus'].includes(t.terrain) && (t.terrain !== 'path' || more.onPath)) { far = d; best = t; }
+    }
+    best[more.who || more.thing ? 'spot' : 'stand'] = id;
+    return { id, at: [best.x, best.z], ...more };
+  });
+  const near = new Set(spots.flatMap(({ at: [x, z] }) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => `${x + a},${z + b}`)));
+
   // ninety-six principalities, twelve to a petal
   const roofs = ['roofTeal', 'roofRed', 'roofBlue', 'roofGold'];
   for (const c of cities) {
@@ -178,15 +338,19 @@ export function kingdom() {
     house(w, c.x + 0.32 * f, y, c.z + 0.3, 0.3, r, true);
     house(w, c.x - 0.3 * f, y, c.z + 0.38, 0.26, r, false);
     w.solid('principalities', c.x, y, c.z, 0.9, 1.3, 0.9);
+    w.tile(c.x, c.z).block = true;
   }
   for (const [x, z] of green) {
-    const v = hash(x, z, 7), y = 1.25;
-    if (v < 0.26) {
+    if (near.has(`${x},${z}`)) continue;
+    const v = hash(x, z, 7), y = 1.25, t = w.tile(x, z);
+    if (v < 0.5) t.block = true;
+    if (v < 0.24) {
       house(w, x - 0.18, y, z - 0.1, 0.32, 'roofRed', v < 0.13);
       house(w, x + 0.24, y, z + 0.22, 0.27, 'roofGold', v > 0.13);
       w.tile(x, z).place = 'villages';
       w.solid('villages', x, y, z, 0.9, 0.5, 0.9);
-    } else if (v < 0.62) tree(w, x + (v - 0.45), y, z + (rand() - 0.5) * 0.4, v < 0.4 ? 'blossom' : 'leaf', 0.62 + rand() * 0.25);
+    } else if (v < 0.5) tree(w, x + (rand() - 0.5) * 0.3, y, z + (rand() - 0.5) * 0.3, v < 0.38 ? 'blossom' : 'leaf', 0.72 + rand() * 0.25);
+    else for (let i = 0; i < 2; i++) tuft(w, x + (rand() - 0.5) * 0.8, y, z + (rand() - 0.5) * 0.8, 0.8);
   }
 
   // Kalapa in miniature
@@ -210,33 +374,15 @@ export function kingdom() {
   spire(w, 0, h + 0.8, 0, 0.8);
   w.solid('kalapa', 0, 2, 0, 5.4, 3.4, 5.4);
 
+  for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) if (w.tile(x, z) && Math.max(Math.abs(x), Math.abs(z)) <= 2) w.tile(x, z).block = true;
+  for (const s of spots) if (s.thing) THINGS[s.thing](w, s.at[0], w.tile(...s.at).h, s.at[1]);
+  for (let k = 0; k < 8; k++) { const [a, b] = P(k, 8, 1.6); if (w.tile(a, b)?.top === 'lotus') lantern(w, a, 1.5, b, 0.7); }
+
   w.finish();
   return {
-    world: w, radius: R + 1, lift: 1,
-    places: [
-      { id: 'kalapa', at: [0, 5.6, 0], enter: 'kalapa', zoom: 2 },
-      { id: 'snowRing', at: [-22, 5.6, -4], zoom: 1 },
-      { id: 'petals', at: [0, 1.6, 14], zoom: 1 },
-      { id: 'principalities', at: [cities[17].x, 2.7, cities[17].z], zoom: 2 },
-      { id: 'villages', at: villageSpot(w), zoom: 3 },
-      { id: 'rivers', at: [15.2, 0.6, 6.3], zoom: 2 },
-      { id: 'innerRing', at: [-5.7, 3.7, 0], zoom: 2 },
-    ],
-    actors: [
-      ...cities.filter((_, i) => i % 8 === 1).map((c, i) => ({ kind: ['man', 'woman', 'manRed', 'womanWhite'][i % 4], at: [c.x, c.z], walk: 'land', scale: 0.62 })),
-    ],
-    walkable: (t) => t && !t.c && Math.abs(t.h - 1.25) < 0.01 && !isCity.has(`${t.x},${t.z}`) && t.place !== 'villages',
+    world: w, radius: R + 1, lift: 1, scale: 0.6, start: P(2, 19.6, 0), startFacing: Math.PI, spots,
+    actors: cities.filter((_, i) => i % 5 === 1).map((c, i) => ({ look: i, at: [c.x + (i % 2 ? 1 : -1), c.z], walk: true })),
   };
-}
-
-function villageSpot(w) {
-  let best = null, score = Infinity;
-  for (const t of w.tiles.values()) {
-    if (t.place !== 'villages') continue;
-    const d = Math.hypot(t.x - 9, t.z + 9);
-    if (d < score) { score = d; best = t; }
-  }
-  return [best.x, 2.1, best.z];
 }
 
 // --------------------------------------------------------------------------
@@ -281,9 +427,9 @@ export function kalapa() {
     // terraces of the northern peaks
     if (z <= -14 && ax < 15) {
       let h = LAND;
-      for (const p of peaks) h = Math.max(h, LAND + p.h - Math.max(0, Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) - 0.9) * (1.1 + hash(x, z) * 0.4));
+      for (const p of peaks) h = Math.max(h, LAND + p.h - Math.max(0, Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) - 0.9) * 1);
       h = Math.round(h * 2) / 2;
-      const top = h > 4.4 ? 'snow' : h > 2.9 ? 'snowRock' : h > 1.6 ? 'rock' : 'grass';
+      const top = h > 4.4 ? 'snow' : h > 2.9 ? 'snowRock' : h > 1.6 ? 'hill' : 'grass';
       w.setTile(x, z, { h, top, side: h > 3 ? 'snowRock' : 'rock', place: 'peaks', terrain: h > 4.4 ? 'snow' : h > 1.6 ? 'rock' : 'meadow' });
       if (h <= 1.6 && hash(x, z, 8) > 0.6) trees.push([x, z, 'pine']);
       continue;
@@ -300,14 +446,19 @@ export function kalapa() {
     });
     if (!plaza && !side1 && !southRoad && !approach && !(z === 18 && ax < 9)) {
       const v = hash(x, z, 6);
-      if (grove ? v > 0.22 : v > 0.72) trees.push([x, z, grove ? 'sandal' : v > 0.86 ? 'blossom' : 'leaf']);
+      if (grove ? v > 0.45 : v > 0.76) trees.push([x, z, grove ? 'sandal' : v > 0.86 ? 'blossom' : 'leaf']);
     }
   }
-  const blocked = new Set();
+  const spots = KALAPA_SPOTS.map(([id, x, z, more]) => {
+    w.tile(x, z)[more.who || more.thing ? 'spot' : 'stand'] = id;
+    return { id, at: [x, z], ...more };
+  });
+  const open = new Set(spots.flatMap(({ at: [x, z] }) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => `${x + a},${z + b}`))));
   for (const [x, z, k] of trees) {
     const t = w.tile(x, z);
+    if (open.has(`${x},${z}`)) continue;
+    t.block = true;
     tree(w, x + (hash(x, z, 1) - 0.5) * 0.4, t.h, z + (hash(x, z, 2) - 0.5) * 0.4, k, (k === 'sandal' ? 1.15 : 0.9) + hash(x, z, 3) * 0.35);
-    blocked.add(`${x},${z}`);
   }
 
   // Ruby walls and four jewelled gates
@@ -338,7 +489,7 @@ export function kalapa() {
     w.box(x, G + 2.2, z, px ? 4.2 : 1.6, 0.8, pz ? 4.2 : 1.6, 'facadeGold', 'gold');
     w.roof(x, G + 3, z, px ? 3.8 : 1.5, pz ? 3.8 : 1.5, 'roofGold', 1.1, 0.35);
     wheel(w, x, G + 4.02, z, 0.8, false);
-    w.solid('walls', x, G, z, px ? 4.4 : 1.8, 4.6, pz ? 4.4 : 1.8);
+    w.solid('walls', x, G, z, px ? 4.4 : 1.8, 4.6, pz ? 4.4 : 1.8, true);
   }
 
   // Thirty-one pavilions among gardens and streams
@@ -353,9 +504,8 @@ export function kalapa() {
     w.solid('pavilions', x, G, z, 1.8, tall ? 3 : 2.2, 1.8);
     for (const [a, b] of [[-1, -1], [1, 1]]) {
       const t = w.tile(x + a, z + b);
-      if (t && t.terrain === 'garden' && hash(x + a, z + b, 13) > 0.35) tree(w, x + a * 1.12, G, z + b * 1.12, hash(x, z, 14) > 0.5 ? 'blossom' : 'leaf', 0.55);
+      if (t && t.terrain === 'garden' && hash(x + a, z + b, 13) > 0.6 && !open.has(`${x + a},${z + b}`)) tree(w, x + a * 1.12, G, z + b * 1.12, hash(x, z, 14) > 0.5 ? 'blossom' : 'leaf', 0.55);
     }
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) blocked.add(`${x + a},${z + b}`);
   }
 
   // The wish-granting tree and the inexhaustible vase
@@ -368,7 +518,7 @@ export function kalapa() {
     w.lathe(x, G + 2.5, z, [[0.5, 0], [0.7, 0.3], [0.45, 0.8], [0, 1]], 'jewelLeaf', 8);
     w.lathe(x + 0.85, G + 0.32, z + 0.85, [[0.12, 0], [0.32, 0.25], [0.3, 0.42], [0.12, 0.55], [0.22, 0.66], [0, 0.74]], 'turquoise', 8);
     w.solid('treasures', x, G, z, 2.6, 3.6, 2.6);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { blocked.add(`${x + a},${z + b}`); w.tile(x + a, z + b).place = 'treasures'; }
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) w.tile(x + a, z + b).place = 'treasures';
   }
 
   // The palace: nine storeys on a pearl platform
@@ -412,7 +562,7 @@ export function kalapa() {
     w.lathe(s * 1.5, G + 1.5, 7.9, [[0.24, 0], [0.2, 0.3], [0, 0.45]], 'red', 6);
   }
   w.solid('king', 0, G, 7.5, 2.6, 2.2, 2.2);
-  for (let a = -2; a <= 2; a++) for (let b = 6; b <= 9; b++) { blocked.add(`${a},${b}`); if (Math.abs(a) < 2) w.tile(a, b).place = 'king'; }
+  for (let a = -2; a <= 2; a++) for (let b = 6; b <= 9; b++) if (Math.abs(a) < 2) w.tile(a, b).place = 'king';
 
   // The great mandala of Suchandra and two later ones
   mandala(w, 0, LAND, 20, 1, 'mandala');
@@ -420,7 +570,7 @@ export function kalapa() {
   mandala(w, 9, LAND, 18, 0.38, 'mandala');
 
   // Ten bodhisattvas on their peaks
-  const bodies = ['gold', 'emerald', 'lapis', 'white', 'yellow', 'coral', 'silver', 'turquoise', 'red', 'gold'];
+  const bodies = ['silver', 'gold', 'emerald', 'lapis', 'yellow', 'coral', 'white', 'turquoise', 'red', 'gold'];
   peaks.forEach((p, i) => {
     const h = w.tile(p.x, p.z).h, x = p.x, z = p.z;
     w.lathe(x, h, z, [[0.62, 0], [0.75, 0.16], [0.5, 0.26]], 'coral', 8);
@@ -442,43 +592,34 @@ export function kalapa() {
     w.lathe(t.x, t.h, t.z, [[s * 0.3, s * 0.4], [0, s * 0.75]], 'yellow', 5);
   }
 
+  // lanterns along the roads, flags by the lakes, grass everywhere else
+  for (const s of [-1, 1]) for (const k of [6.6, 9.4]) for (const q of [-1, 1]) { lantern(w, s * 1.75, G, q * k); lantern(w, q * k, G, s * 1.75); }
+  for (const s of [-1, 1]) { flags(w, s * 13.6, 9.6, s * 16.6, 11.4, LAND); flags(w, s * 13.4, -9.4, s * 16.4, -11, LAND); }
+  for (const t of w.tiles.values()) {
+    if (t.ring || t.block || !['meadow', 'garden', 'grove'].includes(t.terrain) || hash(t.x, t.z, 31) < 0.35) continue;
+    for (let i = 0; i < 3; i++) tuft(w, t.x + hash(t.x, t.z, 32 + i) - 0.5, t.h, t.z + hash(t.x, t.z, 36 + i) - 0.5, 1);
+  }
+  // Nobody walks through walls: close every tile whose centre lies inside a building.
+  for (const s of w.solids) {
+    if (s.soft) continue;
+    for (let x = Math.ceil(s.min[0]); x <= s.max[0]; x++) for (let z = Math.ceil(s.min[2]); z <= s.max[2]; z++) { const t = w.tile(x, z); if (t && s.min[1] < t.h + 1.2) t.block = true; }
+  }
+  for (const t of w.tiles.values()) if (Math.max(Math.abs(t.x), Math.abs(t.z)) === CITY && t.x && t.z) t.block = true;
+  for (const s of spots) if (s.thing) THINGS[s.thing](w, s.at[0], w.tile(...s.at).h, s.at[1]);
+
   w.finish();
-  const gate = CITY + 0.5;
   return {
-    world: w, radius: R + 1, lift: 1.6,
+    world: w, radius: R + 1, lift: 1.6, scale: 1, start: [1, 14], startFacing: Math.PI, spots, throne: [0, G + 0.72, 7.5],
     lamp: [0, 9, 0],
-    places: [
-      { id: 'palace', at: [0, 13.6, 0], look: [0, 5, 0], zoom: 1 },
-      { id: 'king', at: [0, 4.9, 7.4], zoom: 3 },
-      { id: 'walls', at: [0, 7, 12], zoom: 2 },
-      { id: 'pavilions', at: [7, 4.9, 7], zoom: 2 },
-      { id: 'treasures', at: [tree0[0], 5.6, tree0[1]], zoom: 3 },
-      { id: 'nearLake', at: [19, 2.2, 0], zoom: 2 },
-      { id: 'lotusLake', at: [-19, 2.2, 0], zoom: 2 },
-      { id: 'grove', at: [-12, 3, 16], zoom: 2 },
-      { id: 'mandala', at: [0, 6.4, 20], zoom: 2 },
-      { id: 'peaks', at: [0, 9, -23], look: [0, 4, -20], zoom: 1 },
-      { id: 'innerRing', at: [-27, 5, -4], zoom: 1 },
-    ],
     actors: [
-      { kind: 'king', at: [0, 7.45], y: G + 0.75, scale: 1.1 },
-      { kind: 'guard', at: [-1.9, gate + 0.8], y: LAND }, { kind: 'guard', at: [1.9, gate + 0.8], y: LAND },
-      { kind: 'guard', at: [gate + 0.8, 1.9], y: LAND }, { kind: 'guard', at: [-gate - 0.8, 1.9], y: LAND },
-      { kind: 'guard', at: [-1.9, 5.4] }, { kind: 'guard', at: [1.9, 5.4] },
+      ...[-1.9, 1.9].flatMap((q) => [{ guard: 1, at: [q, 5.4], turn: 0 }, { guard: 1, at: [q, 13.4], turn: 0 }, { guard: 1, at: [13.4, q], turn: Math.PI / 2 }, { guard: 1, at: [-13.4, q], turn: -Math.PI / 2 }]),
       ...[-3, -2, 2, 3].flatMap((k) => [
-        { kind: 'dancer', at: [k * 0.95, 3.85], y: P + 0.62, scale: 0.72, dance: true },
-        { kind: 'dancer', at: [3.85, k * 0.95], y: P + 0.62, scale: 0.72, dance: true },
+        { dancer: 1, at: [k * 0.98, 3.86], y: P + 0.62, turn: 0, scale: 0.6 }, { dancer: 1, at: [3.86, k * 0.98], y: P + 0.62, turn: Math.PI / 2, scale: 0.6 },
       ]),
-      { kind: 'elephant', at: [-4, 9.6 + 4], walk: 'land' }, { kind: 'elephant', at: [3, 10], walk: 'city' },
-      { kind: 'man', at: [0, 11], walk: 'city' }, { kind: 'woman', at: [9, 0], walk: 'city' }, { kind: 'manRed', at: [-8, 1], walk: 'city' },
-      { kind: 'womanWhite', at: [1, -9], walk: 'city' }, { kind: 'woman', at: [-10, -1], walk: 'city' }, { kind: 'man', at: [10, 1], walk: 'city' },
-      { kind: 'man', at: [4, 16], walk: 'land' }, { kind: 'womanWhite', at: [-4, 17], walk: 'land' }, { kind: 'manRed', at: [0, 14], walk: 'land' },
-      { kind: 'deer', at: [-5, 24], walk: 'land' }, { kind: 'deer', at: [5, 24], walk: 'land' }, { kind: 'deer', at: [14, 12], walk: 'land' },
-      { kind: 'boat', orbit: [18.3, 0, 2.2, 6.2], y: LAND - 0.45, speed: 0.05 }, { kind: 'boat', orbit: [18.6, 0, 1.6, 3.6], y: LAND - 0.45, speed: -0.07 },
-      { kind: 'boat', orbit: [-18.3, 0, 2.2, 6], y: LAND - 0.45, speed: -0.05 }, { kind: 'boat', orbit: [-18.6, 0, 1.6, 3.4], y: LAND - 0.45, speed: 0.06 },
+      ...[[0, 11], [9, 0], [-8, 1], [1, -9], [-10, -1], [10, 1], [4, 14], [-6, 15], [1, 13], [-12, 14], [14, -8], [-15, -9]].map((at, i) => ({ look: i + 3, at, walk: true })),
+      { beast: 'elephant', at: [-6, 13], walk: true }, { beast: 'deer', at: [-6, 24], walk: true }, { beast: 'deer', at: [6, 24], walk: true }, { beast: 'deer', at: [15, -9], walk: true },
+      { beast: 'boat', orbit: [18.3, 0, 2, 5.6], y: LAND - 0.5, speed: 0.05 }, { beast: 'boat', orbit: [18.6, 0, 1.2, 3], y: LAND - 0.5, speed: -0.07 },
+      { beast: 'boat', orbit: [-18.3, 0, 2, 5.4], y: LAND - 0.5, speed: -0.05 },
     ],
-    walkable: (t, zone) => t && !t.c && !blocked.has(`${t.x},${t.z}`) && (zone === 'city'
-      ? t.terrain === 'road'
-      : ['meadow', 'path', 'grove'].includes(t.terrain) && t.h === LAND),
   };
 }

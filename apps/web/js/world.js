@@ -1,12 +1,12 @@
 // Turns a description of a place (tiles + simple solids) into batched meshes.
 import {
-  BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, Raycaster, Vector2, Vector3,
+  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, Raycaster, Vector2, Vector3,
 } from '../vendor/three.min.js';
 import { texture } from './textures.js';
 
 export const BASE = -2.2; // underside of the floating land
 const WATER = new Set(['water', 'river', 'lotusLake']);
-const GLOWS_AT_NIGHT = { gold: 0.45, roofGold: 0.4, silver: 0.3, jewelLeaf: 0.8, pearl: 0.12, turquoise: 0.3, coral: 0.12 };
+const GLOWS_AT_NIGHT = { gold: 0.45, roofGold: 0.4, silver: 0.3, jewelLeaf: 0.8, jewelCard: 0.6, pearl: 0.12, turquoise: 0.3, coral: 0.12 };
 const CORNERS = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -35,24 +35,26 @@ export class World {
   }
 
   // --- geometry -----------------------------------------------------------
-  tri(tex, pts, uvs, out) {
-    let [a, b, c] = pts, [ua, ub, uc] = uvs;
+  // lit: brightness of each corner, for soft baked shading.
+  tri(tex, pts, uvs, out, lit = [1, 1, 1]) {
+    let [a, b, c] = pts, [ua, ub, uc] = uvs, [la, lb, lc] = lit;
     let n = cross(sub(b, a), sub(c, a));
     const len = Math.hypot(...n);
     if (len < 1e-7) return;
-    if (dot(n, out) < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = n.map((v) => -v); }
+    if (dot(n, out) < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; [lb, lc] = [lc, lb]; n = n.map((v) => -v); }
     n = n.map((v) => v / len);
     const id = `${tex}|${this.ring ? 1 : 0}`;
     let k = this.buckets.get(id);
-    if (!k) this.buckets.set(id, (k = { tex, ring: this.ring, p: [], n: [], u: [] }));
+    if (!k) this.buckets.set(id, (k = { tex, ring: this.ring, p: [], n: [], u: [], c: [] }));
     k.p.push(...a, ...b, ...c);
     k.n.push(...n, ...n, ...n);
     k.u.push(...ua, ...ub, ...uc);
+    k.c.push(la, la, la, lb, lb, lb, lc, lc, lc);
   }
 
-  quad(tex, a, b, c, d, ua, ub, uc, ud, out) {
-    this.tri(tex, [a, b, c], [ua, ub, uc], out);
-    this.tri(tex, [a, c, d], [ua, uc, ud], out);
+  quad(tex, a, b, c, d, ua, ub, uc, ud, out, [la, lb, lc, ld] = [1, 1, 1, 1]) {
+    this.tri(tex, [a, b, c], [ua, ub, uc], out, [la, lb, lc]);
+    this.tri(tex, [a, c, d], [ua, uc, ud], out, [la, lc, ld]);
   }
 
   /** Box or truncated pyramid standing at height y. */
@@ -69,7 +71,7 @@ export class World {
       const n = normals[i];
       const out = [n[0], h === 0 ? 1 : 0.2, n[2]];
       this.quad(side, lo[i], lo[j], hi[j], hi[i],
-        [m - wl / 2, 0], [m + wl / 2, 0], [m + wh / 2, slant], [m - wh / 2, slant], out);
+        [m - wl / 2, 0], [m + wl / 2, 0], [m + wh / 2, slant], [m - wh / 2, slant], out, [0.74, 0.74, 1.04, 1.04]);
     }
     if (top && w1 > 0.01) {
       const uv = hi.map((p) => [p[0] / ut, -p[2] / ut]);
@@ -89,6 +91,9 @@ export class World {
   /** Solid of revolution. profile = [[radius, height], ...] from bottom to top. */
   lathe(cx, y, cz, profile, tex, n = 8, turn = 0) {
     const u = texture(tex).units;
+    n = Math.max(n, 6) + 4;
+    const y9 = Math.max(...profile.map((p) => p[1])), y1st = Math.min(...profile.map((p) => p[1]));
+    const lit = (v) => 0.72 + 0.32 * ((v - y1st) / (y9 - y1st || 1));
     for (let s = 0; s < profile.length - 1; s++) {
       const [r0, y0] = profile[s], [r1, y1] = profile[s + 1];
       for (let i = 0; i < n; i++) {
@@ -98,13 +103,20 @@ export class World {
         const m = (a + b) / 2;
         this.quad(tex, pt(r0, y0, a), pt(r0, y0, b), pt(r1, y1, b), pt(r1, y1, a),
           [i * arc, y0 / u], [(i + 1) * arc, y0 / u], [(i + 1) * arc, y1 / u], [i * arc, y1 / u],
-          [Math.sin(m) * (y1 - y0), r0 - r1, Math.cos(m) * (y1 - y0)]);
+          [Math.sin(m) * (y1 - y0), r0 - r1, Math.cos(m) * (y1 - y0)], [lit(y0), lit(y0), lit(y1), lit(y1)]);
       }
     }
   }
 
-  solid(place, cx, y, cz, w, h, d) {
-    this.solids.push({ place, min: [cx - w / 2, y, cz - d / 2], max: [cx + w / 2, y + h, cz + d / 2] });
+  /** Flat card with a cut-out texture, seen from both sides. dir turns it, lean tips it back. */
+  card(tex, x, y, z, w, h, dir, lean = 0, lit = 1) {
+    const cx = (Math.cos(dir) * w) / 2, cz = (Math.sin(dir) * w) / 2, lx = -Math.sin(dir) * lean * h, lz = Math.cos(dir) * lean * h;
+    this.quad(tex, [x - cx, y, z - cz], [x + cx, y, z + cz], [x + cx + lx, y + h, z + cz + lz], [x - cx + lx, y + h, z - cz + lz],
+      [0, 0], [1, 0], [1, 1], [0, 1], [0, 1, 0.01], [lit * 0.82, lit * 0.82, lit * 1.08, lit * 1.08]);
+  }
+
+  solid(place, cx, y, cz, w, h, d, soft = false) {
+    this.solids.push({ place, soft, min: [cx - w / 2, y, cz - d / 2], max: [cx + w / 2, y + h, cz + d / 2] });
   }
 
   // --- terrain ------------------------------------------------------------
@@ -117,9 +129,19 @@ export class World {
       const u = texture(t.top).units;
       const uv = p.map((q) => [q[0] / u, -q[2] / u]);
       this.ring = !!t.ring;
+      // Darker where the ground meets something higher.
+      const mean = (c[0] + c[1] + c[2] + c[3]) / 4;
+      const lit = t.ring ? c.map((v) => 0.8 + Math.min(0.25, (v - 1) * 0.06)) : CORNERS.map(([sx, sz]) => {
+        let k = 1.02;
+        for (const [ox, oz] of [[sx * 2, 0], [0, sz * 2], [sx * 2, sz * 2]]) {
+          const q = this.tile(t.x + ox, t.z + oz);
+          if (q && (q.c ? 1.6 : q.h) > mean + 0.2) k -= 0.13;
+        }
+        return k;
+      });
       // Split along the shorter diagonal so ridges read as ridges.
-      if (Math.abs(c[0] - c[2]) <= Math.abs(c[1] - c[3])) this.quad(t.top, ...p, ...uv, [0, 1, 0]);
-      else this.quad(t.top, p[1], p[2], p[3], p[0], uv[1], uv[2], uv[3], uv[0], [0, 1, 0]);
+      if (Math.abs(c[0] - c[2]) <= Math.abs(c[1] - c[3])) this.quad(t.top, ...p, ...uv, [0, 1, 0], lit);
+      else this.quad(t.top, p[1], p[2], p[3], p[0], uv[1], uv[2], uv[3], uv[0], [0, 1, 0], [lit[1], lit[2], lit[3], lit[0]]);
       for (const f of [[0, 2, 1], [0, 3, 2]]) { for (const i of f) pos.push(...p[i]); owner.push(t); }
 
       for (const [i, j, dx, dz] of edges) {
@@ -139,7 +161,7 @@ export class World {
           const us = texture(tex).units, s = (dx ? t.z : t.x) / us, e = s + 1 / us;
           const a = p[i], b = p[j];
           this.quad(tex, [a[0], bi, a[2]], [b[0], bj, b[2]], [b[0], tj, b[2]], [a[0], ti, a[2]],
-            [s, (bi - ti) / us], [e, (bj - tj) / us], [e, 0], [s, 0], [dx, 0, dz]);
+            [s, (bi - ti) / us], [e, (bj - tj) / us], [e, 0], [s, 0], [dx, 0, dz], [0.62, 0.62, 1, 1]);
         };
         if (nb) wall(t.side, c[i], c[j], li, lj);
         else {
@@ -165,10 +187,11 @@ export class World {
       g.setAttribute('position', new Float32BufferAttribute(b.p, 3));
       g.setAttribute('normal', new Float32BufferAttribute(b.n, 3));
       g.setAttribute('uv', new Float32BufferAttribute(b.u, 2));
+      g.setAttribute('color', new Float32BufferAttribute(b.c, 3));
       const tex = texture(b.tex);
       let map = tex.map;
       if (WATER.has(b.tex)) { map = tex.map.clone(); this.waters.push(map); }
-      const m = new MeshLambertMaterial({ map });
+      const m = new MeshLambertMaterial({ map, vertexColors: true, ...(tex.cut && { side: DoubleSide, alphaTest: 0.45 }) });
       const glow = tex.glow ? 1 : GLOWS_AT_NIGHT[b.tex];
       if (glow) { m.emissiveMap = tex.glow || tex.map; m.emissive = new Color(0xffffff); m.emissiveIntensity = 0; }
       m.userData.glow = glow || 0;
@@ -233,9 +256,7 @@ export class World {
 
   setNight(k) { for (const m of this.materials) if (m.userData.glow) m.emissiveIntensity = m.userData.glow * k; }
 
-  flow(step) {
-    this.waters.forEach((w, i) => w.offset.set(((step + i * 5) % 32) / 32, (Math.floor(step / 2) % 32) / 32));
-  }
+  flow(time) { this.waters.forEach((w, i) => w.offset.set((time * 0.012 + i * 0.2) % 1, (time * 0.02) % 1)); }
 
   dispose() {
     for (const m of this.group.children) { m.geometry.dispose(); m.material.dispose(); }

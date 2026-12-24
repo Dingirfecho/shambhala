@@ -1,25 +1,25 @@
 import {
-  BasicShadowMap, Color, DirectionalLight, DoubleSide, HemisphereLight, Mesh, MeshBasicMaterial,
-  OrthographicCamera, PlaneGeometry, PointLight, Scene, Vector2, Vector3, WebGLRenderer,
+  CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, PCFShadowMap, PlaneGeometry, PointLight, Scene, Vector2, Vector3, WebGLRenderer,
 } from '../vendor/three.min.js';
 import { kingdom, kalapa } from './maps.js';
-import { cloud, pointer, sprite } from './sprites.js';
-import { dither } from './textures.js';
-import { LANGS, load, pickLanguage, t } from './i18n.js';
-import { DHARMA_KINGS, KALKI_KINGS } from './kings.js';
+import { cloud } from './textures.js';
+import { animate, boat, deer, DEFAULT, elephant, person, randomLook } from './people.js';
+import { nearestOpen, open as free, reach, route } from './walk.js';
+import { load, pickLanguage, t } from './i18n.js';
+import { portrait } from './studio.js';
+import * as audio from './audio.js';
+import { $, el, icon, store } from './dom.js';
+import { showCreator, showJournal, showMore, showPlaces, showPractice } from './windows.js';
+import { practice } from './practice.js';
 
-const $ = (id) => document.getElementById(id);
-const store = {
-  get(k) { try { return localStorage.getItem(`shambhala.${k}`); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(`shambhala.${k}`, v); } catch { /* private mode */ } },
-};
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const lerp = (a, b, k) => a + (b - a) * k;
+const TAU = Math.PI * 2;
 
-// --- renderer: a small picture, enlarged without smoothing ------------------
+// --- renderer ---------------------------------------------------------------
 const canvas = $('map');
 let renderer;
-try { renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false }); } catch { /* reported below */ }
+try { renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); } catch { /* reported in start() */ }
 
 const scene = new Scene();
 const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
@@ -29,13 +29,13 @@ const lamp = new PointLight(0xffc877, 0, 34, 1.1);
 scene.add(sun, sun.target, sky, lamp);
 if (renderer) {
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = BasicShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
 }
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.normalBias = 0.05;
-sun.shadow.bias = -0.0008;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.normalBias = 0.04;
+sun.shadow.bias = -0.0006;
 
 const TILTS = [0.6, 0.98]; // two camera heights, as in the classics
 const MAKERS = { kingdom, kalapa };
@@ -45,130 +45,398 @@ const DAY = {
   back: ['#3a5b9c', '#6286bd', '#93b0d2', '#c9cfdd', '#efd9cd'],
 };
 const NIGHT = {
-  sun: new Color('#8ea6ff'), sunK: 0.85, up: new Color('#4a5cae'), down: new Color('#33254f'), skyK: 1.35, tint: new Color('#7f87c0'),
+  sun: new Color('#8ea6ff'), sunK: 0.85, up: new Color('#4a5cae'), down: new Color('#33254f'), skyK: 1.35, tint: new Color('#6f78b4'),
   back: ['#0c0f2b', '#161a42', '#25265a', '#3d346c', '#614a78'],
 };
 
 const state = {
-  map: null, id: null, place: null, night: store.get('night') === '1', nightK: 0, turn: 0, yaw: Math.PI / 4, tilt: 0, pitch: TILTS[0],
-  level: 0, zoom: 10, x: 0, y: 0, z: 0, goal: { x: 0, y: 0, z: 0 }, w: 0, h: 0, ps: 2, tile: null, busy: false,
+  map: null, id: null, night: store.get('night') === '1', nightK: 0, turn: 0, yaw: Math.PI / 4, tilt: 0, pitch: TILTS[0],
+  level: 2, zoom: 40, x: 0, y: 0, z: 0, goal: { x: 0, y: 0, z: 0 }, follow: true, w: 0, h: 0, busy: false, spot: null, dream: null,
 };
 state.nightK = state.night ? 1 : 0;
+const seen = new Set(JSON.parse(store.get('seen') || '[]'));
+
+export const game = {
+  state, seen, look: { ...DEFAULT, ...JSON.parse(store.get('look') || '{}') },
+  get map() { return state.map; },
+};
 
 function resize() {
-  const w = innerWidth, h = innerHeight, small = Math.min(w, h);
-  state.ps = small > 1200 ? 3 : small < 600 ? 1 : 2;
-  state.w = Math.ceil(w / state.ps);
-  state.h = Math.ceil(h / state.ps);
-  renderer.setPixelRatio(1);
+  state.w = innerWidth;
+  state.h = innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.setSize(state.w, state.h, false);
   paintSky();
   if (state.map) state.zoom = zoomFor(state.level);
 }
 
 function paintSky() {
-  const c = $('sky'), w = (c.width = Math.ceil(state.w / 2)), h = (c.height = Math.ceil(state.h / 2));
-  const g = c.getContext('2d');
-  const ramp = (state.night ? NIGHT : DAY).back;
-  for (let y = 0; y < h; y++) {
-    const v = (y / h) * (ramp.length - 1), i = Math.floor(v), f = v - i;
-    g.fillStyle = ramp[i];
-    g.fillRect(0, y, w, 1);
-    g.fillStyle = ramp[Math.min(i + 1, ramp.length - 1)];
-    for (let x = 0; x < 4; x++) if (f > dither(x, y) + 0.5) for (let k = x; k < w; k += 4) g.fillRect(k, y, 1, 1);
+  const c = $('sky'), w = (c.width = innerWidth), h = (c.height = innerHeight), g = c.getContext('2d');
+  const dark = state.night || state.dream, fill = g.createLinearGradient(0, 0, 0, h);
+  (dark ? NIGHT : DAY).back.forEach((k, i, a) => fill.addColorStop(i / (a.length - 1), k));
+  g.fillStyle = fill;
+  g.fillRect(0, 0, w, h);
+  if (!dark) return;
+  const frac = (v) => v - Math.floor(v);
+  for (let i = 0; i < (w * h) / 3200; i++) {
+    g.fillStyle = i % 5 ? '#aab4e8' : '#fff3c4';
+    g.globalAlpha = 0.4 + frac(Math.sin(i * 12.9) * 999) * 0.6;
+    g.beginPath();
+    g.arc(frac(Math.sin(i * 91.7) * 9999) * w, frac(Math.sin(i * 37.3) * 9999) * h * 0.85, 0.5 + frac(Math.sin(i * 5.1) * 99) * 0.9, 0, 7);
+    g.fill();
   }
-  if (state.night) {
-    for (let i = 0; i < (w * h) / 900; i++) {
-      const a = Math.sin(i * 91.7) * 9999, b = Math.sin(i * 37.3) * 9999;
-      g.fillStyle = i % 5 ? '#aab4e8' : '#fff3c4';
-      g.fillRect(Math.floor((a - Math.floor(a)) * w), Math.floor((b - Math.floor(b)) * h * 0.8), 1, 1);
-    }
-  }
+  g.globalAlpha = 1;
 }
 
-// Pixels of the small picture per tile, for each zoom level. Level 0 shows the whole map.
+// Screen pixels per tile for each zoom level. Level 0 shows the whole map.
 function zoomFor(level) {
-  const portrait = state.w < state.h;
-  const fit = Math.min(state.w / (state.map.radius * 2 * (portrait ? 0.74 : 1)), (state.h * (portrait ? 0.8 : 1)) / (state.map.radius * 1.34));
-  const max = 34;
-  return [fit, Math.max(fit * 1.5, 13), Math.max(fit * 2, 20), max][level];
+  if (state.dream === 'bed') return Math.min(state.w, state.h) / 3.1;
+  if (state.dream) return Math.min(state.w, state.h) / 13;
+  const portrait = state.w < state.h, small = Math.min(state.w, state.h) < 600 ? 0.8 : 1, r = state.map.radius;
+  const fit = Math.min(state.w / (r * 2 * (portrait ? 0.74 : 1)), (state.h * (portrait ? 0.8 : 1)) / (r * 1.34));
+  return [fit, ...[0.36, 0.62, 1].map((k) => Math.max(fit * 1.15, (k * 92 * small) / Math.sqrt(state.map.scale)))][level];
 }
 
-// --- billboards -------------------------------------------------------------
-const flat = [];
-function billboard(img, scale = 1, opts = {}) {
-  const m = new MeshBasicMaterial({ map: img.tex, alphaTest: 0.5, side: DoubleSide, ...opts });
-  const b = new Mesh(new PlaneGeometry(img.w * scale, img.h * scale).translate(0, (img.h * scale) / 2, 0), m);
-  flat.push(b);
-  return b;
-}
+// --- people, animals and clouds ----------------------------------------------
 const shadowGeo = new PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2);
-const shadowMat = new MeshBasicMaterial({ color: 0x1b1030, transparent: true, opacity: 0.32, depthWrite: false });
-
-const mark = billboard(pointer(), 1.1, { depthTest: false, transparent: true });
-mark.renderOrder = 10;
-mark.visible = false;
-let markY = 0;
-function pointAt(x, y, z) { mark.position.set(x, y, z); markY = y; }
-const cursor = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.45, depthWrite: false }));
-cursor.visible = false;
-cursor.renderOrder = 5;
-scene.add(mark, cursor);
+const shadowMat = new MeshBasicMaterial({ color: 0x1b1030, transparent: true, opacity: 0.3, depthWrite: false, map: softDisc() });
+function softDisc() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 4, 32, 32, 31);
+  f.addColorStop(0, '#fff'); f.addColorStop(0.6, '#ffffffcc'); f.addColorStop(1, '#fff0');
+  g.fillStyle = f; g.fillRect(0, 0, 64, 64);
+  return new CanvasTexture(c);
+}
+function stand(figure, size, group) {
+  const g = new Group(), blob = new Mesh(shadowGeo, shadowMat);
+  blob.position.y = 0.025;
+  blob.scale.setScalar(size > 1.5 ? 2.4 : 1.15);
+  figure.traverse((o) => { o.castShadow = false; });
+  g.add(figure, blob);
+  g.scale.setScalar(size > 1.5 ? size / 2 : size);
+  group.add(g);
+  return g;
+}
+const KING = { skin: 1, hair: 'long', hairColor: 0, beard: 'short', robe: 'chuba', color: 1, trim: 3, hat: 'crown', cape: '#d9992b', mala: false, build: 1 };
+const GUARD = { skin: 2, hair: 'short', hairColor: 0, robe: 'chuba', color: 1, trim: 3, hat: 'helmet', armor: true, spear: true, mala: false };
+const DANCERS = [5, 8, 0, 4].map((color, i) => ({ skin: 1 + (i % 3), hair: 'topknot', hairColor: 0, robe: 'dress', color, trim: 3, hat: 'crown', lady: true, mala: false }));
+const cloudMats = [];
 
 function buildActors(map) {
+  const group = map.world.group, rand = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   map.live = [];
+  let n = 0;
   for (const a of map.actors) {
-    const frames = sprite(a.kind), scale = a.scale || 0.92;
-    const mesh = billboard(frames[0], scale);
-    const blob = a.orbit ? null : new Mesh(shadowGeo, shadowMat);
-    if (blob) { blob.scale.setScalar(scale * (a.kind === 'elephant' ? 2 : 1)); map.world.group.add(blob); }
-    map.world.group.add(mesh);
+    const cfg = a.guard ? GUARD : a.dancer ? DANCERS[n++ % 4] : a.look !== undefined ? { ...randomLook(rand), mala: false } : null;
+    const figure = cfg ? person(cfg) : { deer, elephant, boat }[a.beast]();
+    const size = map.scale * (a.scale || (a.beast === 'elephant' ? 1.7 : 0.9));
+    const mesh = a.orbit ? figure : stand(figure, size, group);
+    if (a.orbit) { mesh.scale.setScalar(1.15); mesh.traverse((o) => { o.castShadow = false; }); group.add(mesh); }
     const [x, z] = a.at || [0, 0];
-    map.live.push({ ...a, frames, mesh, blob, x, z, tx: x, tz: z, wait: Math.random() * 3, phase: Math.random() * TAU, frame: 0 });
+    mesh.rotation.y = a.turn || 0;
+    map.live.push({ ...a, figure, mesh, x, z, tx: x, tz: z, wait: rand() * 3, phase: rand() * TAU });
+  }
+  for (const s of map.spots) {
+    const [x, z] = s.at, y = map.world.heightAt(x, z);
+    s.y = y;
+    if (s.who) {
+      s.figure = person(s.who);
+      s.mesh = stand(s.figure, map.scale * (s.scale || 1), group);
+      s.mesh.position.set(x, y, z);
+      map.live.push({ npc: s, figure: s.figure, mesh: s.mesh, x, z, phase: rand() * TAU });
+    }
+    s.top = s.mark || [x, y + (s.up || (s.who ? 1.42 * map.scale * (s.scale || 1) : s.thing ? 1.8 : 0.5)), z];
+  }
+  if (map.throne) {
+    const king = person(KING), [x, y, z] = map.throne;
+    animate(king, 'sit', 0);
+    king.scale.setScalar(1.15);
+    king.position.set(x, y, z);
+    group.add(king);
+    map.live.push({ still: 'sit', figure: king, mesh: king, x, z, phase: 0 });
   }
   for (let i = 0; i < 26; i++) {
-    const ang = (i / 26) * TAU, far = map.radius + (i % 3) * 3.2 - 1.5;
-    const mesh = billboard(cloud(i + 3), 1 + (i % 4) * 0.22);
-    map.world.group.add(mesh);
-    map.live.push({ cloud: true, mesh, ang, far, y: -3.4 - (i % 4) * 0.7 });
+    const img = cloud(i + 3), size = 1 + (i % 4) * 0.22;
+    const m = new MeshBasicMaterial({ map: img.tex, transparent: true, depthWrite: false });
+    const mesh = new Mesh(new PlaneGeometry(img.w * size, img.h * size), m);
+    cloudMats.push(m);
+    group.add(mesh);
+    map.live.push({ cloud: true, mesh, ang: (i / 26) * TAU, far: map.radius + (i % 3) * 3.2 - 1.5, y: -3.4 - (i % 4) * 0.7 });
   }
 }
-const TAU = Math.PI * 2;
+
+const turnTo = (mesh, want, k) => { const d = ((want - mesh.rotation.y + Math.PI * 3) % TAU) - Math.PI; mesh.rotation.y += d * k; };
 
 function moveActors(map, dt, time) {
-  const tick = Math.floor(time * 2.5);
   for (const a of map.live) {
-    a.mesh.rotation.y = state.yaw;
     if (a.cloud) {
       const g = a.ang + time * 0.006;
+      a.mesh.rotation.y = state.yaw;
       a.mesh.position.set(Math.cos(g) * a.far, a.y, Math.sin(g) * a.far);
+      continue;
+    }
+    if (a.still) { animate(a.figure, a.still, time); continue; }
+    if (a.npc) {
+      const s = a.npc, d = Math.hypot(hero.x - a.x, hero.z - a.z), talking = state.spot === s;
+      if (!s.pose || talking) turnTo(a.mesh, d < 3.5 ? Math.atan2(hero.x - a.x, hero.z - a.z) : state.yaw, Math.min(1, dt * 5));
+      animate(a.figure, s.pose || (talking ? 'talk' : 'idle'), time + a.phase);
       continue;
     }
     if (a.orbit) {
       const [cx, cz, rx, rz] = a.orbit, g = a.phase + time * a.speed;
       a.x = cx + Math.cos(g) * rx;
       a.z = cz + Math.sin(g) * rz;
-    } else if (a.walk) {
+      a.mesh.position.set(a.x, a.y + Math.sin(time * 1.3 + a.phase) * 0.03, a.z);
+      a.mesh.rotation.y = Math.atan2(-Math.sin(g) * rx * a.speed, Math.cos(g) * rz * a.speed);
+      continue;
+    }
+    let moving = false;
+    if (a.walk) {
       const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz);
       if (d > 0.02) {
-        const s = Math.min(d, dt * 0.75);
+        const s = Math.min(d, dt * (a.beast ? 0.6 : 0.95));
         a.x += (dx / d) * s;
         a.z += (dz / d) * s;
+        turnTo(a.mesh, Math.atan2(dx, dz), Math.min(1, dt * 8));
+        moving = true;
       } else if ((a.wait -= dt) < 0) {
         const turn = Math.floor(Math.random() * 4), nx = Math.round(a.x) + [1, 0, -1, 0][turn], nz = Math.round(a.z) + [0, 1, 0, -1][turn];
-        a.wait = Math.random() < 0.7 ? 0 : 1 + Math.random() * 2.5;
-        if (map.walkable(map.world.tile(nx, nz), a.walk)) { a.tx = nx; a.tz = nz; }
+        const next = map.world.tile(nx, nz), from = map.world.tile(Math.round(a.x), Math.round(a.z));
+        a.wait = Math.random() < 0.6 ? 0 : 1 + Math.random() * 3;
+        if (free(next) && Math.abs(next.h - from.h) < 0.3 && Math.hypot(nx - hero.x, nz - hero.z) > 0.8) { a.tx = nx; a.tz = nz; }
       }
-      // face the way they walk, as seen on screen
-      const across = (a.tx - a.x) * Math.cos(state.yaw) - (a.tz - a.z) * Math.sin(state.yaw);
-      if (Math.abs(across) > 0.05) a.mesh.scale.x = Math.sign(across);
     }
-    const y = a.y ?? map.world.heightAt(a.x, a.z);
-    a.mesh.position.set(a.x, y, a.z);
-    a.blob?.position.set(a.x, y + 0.02, a.z);
-    const moving = a.orbit || a.dance || (a.walk && Math.hypot(a.tx - a.x, a.tz - a.z) > 0.02);
-    const f = moving ? (tick + (a.x > 0 ? 1 : 0)) % 2 : 0;
-    if (f !== a.frame) { a.frame = f; a.mesh.material.map = a.frames[f].tex; }
+    a.mesh.position.set(a.x, a.y ?? map.world.heightAt(a.x, a.z), a.z);
+    animate(a.figure, a.dancer ? 'dance' : moving ? 'walk' : 'idle', time * (moving ? 0.8 : 1) + a.phase);
+  }
+}
+
+// --- the walker ---------------------------------------------------------------
+const hero = { x: 0, z: 0, y: 0, mesh: null, figure: null, path: [], step: null, t: 0, pose: 'idle', facing: 0, then: null, tile: null };
+game.hero = hero;
+const keys = new Set();
+
+game.dress = (look) => {
+  Object.assign(game.look, look);
+  store.set('look', JSON.stringify(game.look));
+  body(game.look, true);
+};
+function body(look, awake) {
+  if (hero.mesh) { hero.mesh.removeFromParent(); hero.figure.traverse((o) => o.geometry?.dispose()); }
+  hero.figure = person(look, { hero: awake });
+  hero.mesh = new Group();
+  const blob = new Mesh(shadowGeo, shadowMat);
+  blob.position.y = 0.03;
+  blob.scale.setScalar(1.25);
+  hero.figure.traverse((o) => { o.castShadow = false; });
+  hero.mesh.add(hero.figure, blob);
+  hero.blob = blob;
+  scene.add(hero.mesh);
+  if (state.map) hero.mesh.scale.setScalar(state.map.scale);
+}
+
+function putHero(tile, facing) {
+  hero.tile = tile;
+  hero.path = [];
+  hero.step = hero.then = null;
+  hero.pose = 'idle';
+  Object.assign(hero, { x: tile.x, z: tile.z, y: state.map.world.heightAt(tile.x, tile.z) });
+  if (facing !== undefined) hero.facing = facing;
+}
+
+const WALK = 3.3; // tiles a second
+function moveHero(dt, time) {
+  if (state.dream === 'bed') return;
+  let left = dt * WALK;
+  while (left > 0) {
+    if (!hero.step) {
+      const next = hero.path.shift() || (state.spot || state.dream || $('panel').open ? null : keyStep());
+      if (!next) break;
+      hero.step = { from: hero.tile, to: next, a: state.map.world.heightAt(hero.tile.x, hero.tile.z), b: state.map.world.heightAt(next.x, next.z) };
+      hero.t = 0;
+      hero.pose = 'walk';
+      state.follow = true;
+    }
+    const s = hero.step, need = 1 - hero.t, k = Math.min(need, left);
+    hero.t += k;
+    left -= k;
+    hero.x = lerp(s.from.x, s.to.x, hero.t);
+    hero.z = lerp(s.from.z, s.to.z, hero.t);
+    const high = Math.abs(s.b - s.a) > 0.2;
+    hero.y = high ? lerp(s.a, s.b, Math.min(1, Math.max(0, hero.t * 1.6 - (s.b > s.a ? 0.1 : 0.5)))) + Math.sin(hero.t * Math.PI) * 0.28 : lerp(s.a, s.b, hero.t);
+    hero.facing = Math.atan2(s.to.x - s.from.x, s.to.z - s.from.z);
+    if (hero.t >= 1) {
+      hero.tile = s.to;
+      hero.step = null;
+      if (!hero.path.length) { const go = hero.then; hero.then = null; go?.(); }
+    }
+  }
+  if (!hero.step && hero.pose === 'walk') hero.pose = 'idle';
+  hero.mesh.position.set(hero.x, hero.y, hero.z);
+  turnTo(hero.mesh, hero.facing, Math.min(1, dt * 14));
+  animate(hero.figure, hero.pose, time);
+  if (state.follow && !state.dream) Object.assign(state.goal, { x: hero.x, y: hero.y + 0.6 * state.map.scale, z: hero.z });
+}
+
+function keyStep() {
+  const sx = keys.has('arrowright') - keys.has('arrowleft'), sy = keys.has('arrowdown') - keys.has('arrowup');
+  if (!sx && !sy) return null;
+  // Arrows follow the diagonals of the picture, matched to the current view.
+  const q = Math.PI / 4 + (state.turn * Math.PI) / 2 - Math.PI / 4, c = Math.round(Math.cos(q)), s = Math.round(Math.sin(q));
+  const [u, v] = sx ? [sx, 0] : [0, sy], x = hero.tile.x + u * c + v * s, z = hero.tile.z - u * s + v * c;
+  const next = state.map.world.tile(x, z);
+  hero.facing = Math.atan2(x - hero.tile.x, z - hero.tile.z);
+  if (next?.spot) { keys.clear(); openSpot(next.spot); return null; }
+  return free(next) && Math.abs(next.h - hero.tile.h) <= 1.05 ? next : null;
+}
+
+/** Spots with someone or something on them are visited from the tile beside. */
+const taken = (s) => !free(state.map.world.tile(...s.at));
+const spotOf = (id) => state.map.spots.find((s) => s.id === id);
+const beside = (s) => { const [x, z] = s.at, t = hero.tile, d = Math.abs(t.x - x) + Math.abs(t.z - z); return d <= 1 && !hero.step; };
+
+function goTo(tile, near, then) {
+  const from = hero.step ? hero.step.to : hero.tile;
+  let path = route(state.map.world, from, tile, near);
+  if (!path && !near) {
+    const best = nearestOpen(state.map.world, tile.x, tile.z, state.map.reach);
+    if (best && Math.hypot(best.x - tile.x, best.z - tile.z) < 4) path = route(state.map.world, from, best);
+  }
+  if (!path) return false;
+  state.follow = true;
+  hero.path = path;
+  hero.then = then || null;
+  if (hero.pose !== 'walk') hero.pose = 'idle';
+  if (!path.length && !hero.step) { hero.then = null; then?.(); }
+  return true;
+}
+
+/** Walk up to a spot and open it. */
+function visit(id) {
+  const s = spotOf(id);
+  if (!s) return;
+  closeSpot();
+  if (beside(s)) return openSpot(id);
+  const ok = goTo(state.map.world.tile(...s.at), taken(s), () => openSpot(id));
+  if (!ok) jump(id);
+}
+
+function sideOf(s) {
+  const [x, z] = s.at;
+  return taken(s) ? nearestOpen(state.map.world, x + Math.sin(state.yaw) * 0.6, z + Math.cos(state.yaw) * 0.6, state.map.reach) : state.map.world.tile(x, z);
+}
+
+/** Go straight to a spot, on either map. */
+async function jump(id, map = state.id) {
+  if (map !== state.id) await open(map, { spot: id });
+  else { const s = spotOf(id); putHero(sideOf(s)); }
+  state.follow = true;
+  if (state.level === 0) state.level = 2;
+  openSpot(id);
+}
+game.jump = jump;
+
+// --- spots -------------------------------------------------------------------
+export const words = (s) => t.spots[s.id] || t.places[s.id];
+
+function openSpot(id) {
+  const s = spotOf(id);
+  if (!s) return;
+  state.spot = s;
+  hero.path = [];
+  hero.then = null;
+  if (!s.enter) hero.facing = Math.atan2((s.mark?.[0] ?? s.at[0]) - hero.x, (s.mark?.[2] ?? s.at[1]) - hero.z);
+  if (hero.x === s.at[0] && hero.z === s.at[1] && !s.mark) hero.facing = state.yaw;
+  if (!seen.has(id)) { seen.add(id); store.set('seen', JSON.stringify([...seen])); }
+  audio.sfx('open');
+  showSpot();
+}
+function closeSpot() {
+  if (!state.spot) return;
+  state.spot = null;
+  showSpot();
+}
+
+function showSpot() {
+  const s = state.spot;
+  $('info').hidden = !s;
+  document.body.classList.toggle('reading', !!s);
+  if (!s) return;
+  const [name, text] = words(s);
+  $('i-name').textContent = name;
+  $('i-text').textContent = text;
+  $('i-face').hidden = !s.who && s.id !== 'king';
+  if (s.who || s.id === 'king') portrait($('i-face'), s.who || KING);
+  const act = s.enter ? 'enter' : s.gift ? 'gift' : s.act, label = act && (s.enter === 'kingdom' ? t.ui.back : act === 'enter' ? t.ui.enter : t.acts[act]);
+  $('i-act').hidden = !label;
+  if (label) $('i-act').textContent = label;
+  $('info').scrollTop = 0;
+}
+
+const TOURS = {
+  music: () => { audio.next(); },
+  wheel: () => { audio.sfx('wheel'); },
+  bell: () => { audio.sfx('bell'); },
+  lamps: () => { game.setNight(!state.night); audio.sfx('tingsha'); },
+  daynight: () => { game.setNight(!state.night); },
+  breathe: () => { closeSpot(); practice(game, { mode: 'three' }); },
+  night: () => { closeSpot(); showPractice(game, 'sleep'); },
+  practice: () => { closeSpot(); showPractice(game); },
+  journal: () => { closeSpot(); showJournal(game); },
+  look: () => { closeSpot(); showCreator(game); },
+  gift: () => { const g = state.spot.gift; closeSpot(); showCreator(game, { mala: 'beads', crystal: 'stone', mask: 'hat' }[g]); },
+  dance: () => { closeSpot(); hero.pose = 'dance'; hero.facing = state.yaw; },
+  sit: () => { closeSpot(); hero.pose = 'sit'; audio.sfx('bell'); },
+  ferry: async () => { const to = state.spot.to; closeSpot(); await curtain(() => putHero(nearestOpen(state.map.world, ...to, state.map.reach))); },
+  enter: () => { const to = state.spot.enter; closeSpot(); open(to); },
+};
+function act() {
+  const s = state.spot;
+  if (!s || $('i-act').hidden) return;
+  audio.sfx('ok');
+  TOURS[s.enter ? 'enter' : s.gift ? 'gift' : s.act]();
+}
+
+const pins = new Map();
+const me = el('span', '', 'me'); // the walker's own name
+function buildPins() {
+  $('pins').replaceChildren(me);
+  pins.clear();
+  for (const s of state.map.spots) {
+    const b = document.createElement('button');
+    b.className = 'pin';
+    b.innerHTML = '<span></span><i></i>';
+    b.onclick = () => visit(s.id);
+    $('pins').append(b);
+    pins.set(s.id, b);
+  }
+}
+
+// Screen areas already in use by the title, the menu and the controls.
+const reserved = () => ['banner', 'menu', 'camera', 'info'].filter((id) => !$(id).hidden).map((id) => { const r = $(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+const v = new Vector3();
+function movePins() {
+  v.set(hero.x, hero.y + 1.42 * state.map.scale, hero.z).project(camera);
+  me.hidden = !game.look.name || !!state.spot || state.level === 0;
+  if (me.textContent !== game.look.name) me.textContent = game.look.name;
+  me.style.transform = `translate(${(((v.x + 1) / 2) * state.w).toFixed(1)}px,${(((1 - v.y) / 2) * state.h).toFixed(1)}px) translate(-50%,-100%)`;
+  const taken = reserved(), far = (s) => Math.hypot(s.at[0] - hero.x, s.at[1] - hero.z);
+  const order = state.map.spots.map((s) => [far(s), s]).sort((a, b) => a[0] - b[0]);
+  for (const [d, s] of order) {
+    const b = pins.get(s.id);
+    v.set(...s.top).project(camera);
+    const x = ((v.x + 1) / 2) * state.w, y = ((1 - v.y) / 2) * state.h, off = x < -20 || x > state.w + 20 || y < 10 || y > state.h + 20;
+    b.style.visibility = off || state.dream ? 'hidden' : 'visible';
+    if (off) continue;
+    const on = s === state.spot, wants = on || d < 3.2 || (state.level < 2 && (s.place || s.enter)) || (s.big && d < 12);
+    const w = b._w || (b._w = b.firstChild.offsetWidth || 90), box = [x - w / 2 - 3, y - 52, x + w / 2 + 3, y - 20];
+    const hit = box[0] < 0 || box[2] > state.w || box[1] < 0 || taken.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
+    b.classList.toggle('on', on);
+    b.classList.toggle('mute', !wants || (hit && !on));
+    b.classList.toggle('seen', seen.has(s.id));
+    b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+    if (wants && !hit) taken.push(box);
   }
 }
 
@@ -182,294 +450,160 @@ function applyLight() {
   sky.intensity = lerp(DAY.skyK, NIGHT.skyK, k);
   lamp.intensity = state.map?.lamp ? 60 * k : 0;
   const tint = mix(DAY.tint, NIGHT.tint);
-  for (const b of flat) if (b !== mark) b.material.color.copy(tint);
+  for (const m of cloudMats) m.color.copy(tint);
   state.map?.world.setNight(k);
 }
 
 // --- camera -----------------------------------------------------------------
 const right = new Vector3(), up = new Vector3(), dir = new Vector3(), at = new Vector3();
+let shiftNow = 0;
 function placeCamera() {
   const { yaw, pitch, zoom, w, h } = state;
   dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  right.set(Math.cos(yaw), 0, -Math.sin(yaw));
-  up.crossVectors(dir, right);
   at.set(state.x, state.y, state.z);
-  // Snap to whole pixels so the art does not shimmer while panning.
-  const a = at.dot(right), b = at.dot(up);
-  at.addScaledVector(right, Math.round(a * zoom) / zoom - a).addScaledVector(up, Math.round(b * zoom) / zoom - b);
-  const shift = viewShift();
+  // Keep the walker clear of the text window at the bottom.
+  const info = $('info'), want = info.hidden ? 0 : -info.offsetHeight / 2.4;
+  shiftNow = calm.matches ? want : lerp(shiftNow, want, 0.12);
   camera.left = -w / 2 / zoom;
   camera.right = w / 2 / zoom;
-  camera.top = (h / 2 + shift) / zoom;
-  camera.bottom = (-h / 2 + shift) / zoom;
+  camera.top = (h / 2 + shiftNow) / zoom;
+  camera.bottom = (-h / 2 + shiftNow) / zoom;
   camera.position.copy(at).addScaledVector(dir, 150);
-  camera.up.set(0, 1, 0);
   camera.lookAt(at);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   state.map.world.uCam.value.set(Math.sin(yaw), Math.cos(yaw));
 }
-
-// Keep the chosen place clear of the text window at the bottom.
-let shiftNow = 0;
-function viewShift() {
-  const info = $('info');
-  const want = info.hidden ? 0 : -Math.round(info.offsetHeight / state.ps / (state.w < state.h ? 2 : 3));
-  shiftNow = calm.matches ? want : lerp(shiftNow, want, 0.12);
-  return Math.round(shiftNow);
-}
-
 function rotate(d) { state.turn += d; }
-function setLevel(l) { state.level = Math.max(0, Math.min(3, l)); if (state.level === 0 && !state.place) home(); }
-function home() { Object.assign(state.goal, { x: 0, y: state.map.lift, z: 0 }); }
-
-function clampGoal() {
-  const r = Math.hypot(state.goal.x, state.goal.z), m = state.map.radius - 3;
-  if (r > m) { state.goal.x *= m / r; state.goal.z *= m / r; }
+function setLevel(l) {
+  state.level = Math.max(0, Math.min(3, l));
+  if (state.level === 0) { state.follow = false; Object.assign(state.goal, { x: 0, y: state.map.lift, z: 0 }); } else if (l === 1) state.follow = true;
 }
 
-// --- places -----------------------------------------------------------------
-const pins = new Map();
-function buildPins() {
-  $('pins').replaceChildren();
-  pins.clear();
-  for (const p of state.map.places) {
-    const b = document.createElement('button');
-    b.className = 'pin';
-    b.innerHTML = '<span></span><i></i>';
-    b.onclick = () => select(p.id);
-    $('pins').append(b);
-    pins.set(p.id, b);
-  }
-}
-
-// Screen areas already in use by the title, the menu and the controls.
-const reserved = () => ['banner', 'menu', 'camera'].map((id) => { const r = $(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
-
-const v = new Vector3();
-function movePins() {
-  const taken = reserved();
-  const order = [...state.map.places].sort((a, b) => (b.id === state.place) - (a.id === state.place) || (b.enter ? 1 : 0) - (a.enter ? 1 : 0));
-  const infoTop = $('info').hidden ? innerHeight - 60 : $('info').offsetTop;
-  for (const p of order) {
-    const b = pins.get(p.id);
-    v.set(...p.at);
-    // Mountains sink when they are in front of the viewer: their label goes down with them.
-    if (p.id === 'snowRing' || p.id === 'innerRing') {
-      const f = (p.at[0] * Math.sin(state.yaw) + p.at[2] * Math.cos(state.yaw)) / Math.hypot(p.at[0], p.at[2]);
-      if (f > 0.2) v.y = 2.4;
-    }
-    v.project(camera);
-    const x = ((v.x + 1) / 2) * innerWidth, y = ((1 - v.y) / 2) * innerHeight;
-    const on = p.id === state.place;
-    const w = b._w || (b._w = b.offsetWidth || 90);
-    const top = y - (on ? 14 : 0);
-    const box = [x - w / 2 - 3, top - 64, x + w / 2 + 3, top - 28];
-    const hit = box[0] < 0 || box[2] > innerWidth || box[1] < 0 || taken.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
-    b.classList.toggle('on', on);
-    b.classList.toggle('mute', hit && !on);
-    b.style.transform = `translate(${Math.round(x)}px,${Math.round(top)}px) translate(-50%,-100%)`;
-    b.style.visibility = x < 0 || x > innerWidth || y < 20 || y > infoTop + 20 ? 'hidden' : 'visible';
-    if (!hit) taken.push(box);
-  }
-}
-
-function showInfo() {
-  const p = state.map.places.find((q) => q.id === state.place);
-  $('info').hidden = !p;
-  document.body.classList.toggle('reading', !!p);
-  mark.visible = !!p;
-  if (!p) return;
-  const [name, text] = t.places[p.id];
-  $('i-name').textContent = name;
-  $('i-text').textContent = text;
-  $('i-count').textContent = `${state.map.places.indexOf(p) + 1} / ${state.map.places.length}`;
-  $('i-enter').hidden = !p.enter;
-  pointAt(...p.at);
-}
-
-function select(id, move = true) {
-  const p = state.map.places.find((q) => q.id === id);
-  state.place = p ? id : null;
-  if (p) {
-    if (move) {
-      const [x, y, z] = p.look || p.at;
-      Object.assign(state.goal, { x, y: Math.min(y, 5), z });
-      state.level = p.zoom;
-    }
-    setTile(state.map.world.tile(Math.round(p.at[0]), Math.round(p.at[2])), false);
-  }
-  showInfo();
-}
-
-function step(d) {
-  const list = state.map.places, i = list.findIndex((p) => p.id === state.place);
-  select(list[(i + d + list.length) % list.length].id);
-}
-
-function setTile(tile, visible = true) {
-  state.tile = tile || null;
-  cursor.visible = !!tile && visible;
-  if (!tile) { $('ground').hidden = true; return; }
-  const h = state.map.world.heightAt(tile.x, tile.z);
-  cursor.position.set(tile.x, h + 0.04, tile.z);
-  $('ground').hidden = false;
-  $('g-name').textContent = t.terrain[tile.terrain] || '';
-  $('g-height').textContent = `${t.ui.height} ${(Math.round(h * 2) / 2).toLocaleString(document.documentElement.lang)}`;
-}
-
-async function open(id, { quiet } = {}) {
-  if (state.busy) return;
+// --- maps -------------------------------------------------------------------
+async function curtain(work) {
   state.busy = true;
   $('fade').classList.remove('off');
-  await new Promise((r) => setTimeout(r, quiet || calm.matches ? 0 : 380));
-  if (state.map) scene.remove(state.map.world.group);
-  if (!maps[id]) { maps[id] = MAKERS[id](); buildActors(maps[id]); }
-  state.map = maps[id];
-  state.id = id;
-  state.place = null;
-  scene.add(state.map.world.group);
-  const r = state.map.radius;
-  sun.position.set(-r * 0.75, r * 1.25, r * 0.42);
-  const s = sun.shadow.camera;
-  Object.assign(s, { left: -r * 1.05, right: r * 1.05, top: r * 1.05, bottom: -r * 1.05, near: 1, far: r * 4 });
-  s.updateProjectionMatrix();
-  renderer.shadowMap.needsUpdate = true;
-  if (state.map.lamp) lamp.position.set(...state.map.lamp);
-  state.level = 0;
-  home();
-  Object.assign(state, state.goal, { zoom: zoomFor(0) });
-  buildPins();
-  setTile(null);
-  applyLight();
-  write();
-  if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`);
+  await new Promise((r) => setTimeout(r, calm.matches ? 0 : 420));
+  await work();
   $('fade').classList.add('off');
   state.busy = false;
 }
 
-// --- words ------------------------------------------------------------------
-const icon = (d) => `<svg viewBox="0 0 13 13" shape-rendering="crispEdges" fill="none" stroke="currentColor" stroke-width="2">${d}</svg>`;
-const ICONS = {
-  left: icon('<path d="M4 3h5v1h2v5H9v2H4" /><path d="M5 0v6L1 3Z" fill="currentColor" stroke="none"/>'),
-  right: icon('<path d="M9 3H4v1H2v5h2v2h5" /><path d="M8 0v6l4-3Z" fill="currentColor" stroke="none"/>'),
-  in: icon('<path d="M6.5 1v11M1 6.5h11"/>'), out: icon('<path d="M1 6.5h11"/>'), tilt: icon('<path d="M1 4 6 1l6 3M1 8h11M1 11h11"/>'),
-  night: icon('<path d="M5 1H3v2H1v7h2v2h7v-2h2V8H8V6H6V3H5Z" fill="currentColor" stroke="none"/>'),
-  day: icon('<path d="M4 4h5v5H4zM6 0h1v2H6zM6 11h1v2H6zM0 6h2v1H0zM11 6h2v1h-2zM2 2h1v1H2zM10 2h1v1h-1zM2 10h1v1H2zM10 10h1v1h-1z" fill="currentColor" stroke="none"/>'),
+async function open(id, { quiet, spot } = {}) {
+  if (state.busy && !quiet) return;
+  const work = () => {
+    if (state.map) scene.remove(state.map.world.group);
+    if (!maps[id]) {
+      const m = (maps[id] = MAKERS[id]());
+      buildActors(m);
+      m.reach = reach(m.world, m.world.tile(...m.start));
+    }
+    const m = (state.map = maps[id]);
+    state.id = id;
+    state.spot = null;
+    scene.add(m.world.group);
+    const r = m.radius, s = sun.shadow.camera;
+    sun.position.set(-r * 0.75, r * 1.25, r * 0.42);
+    Object.assign(s, { left: -r * 1.05, right: r * 1.05, top: r * 1.05, bottom: -r * 1.05, near: 1, far: r * 4 });
+    s.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
+    if (m.lamp) lamp.position.set(...m.lamp);
+    hero.mesh.scale.setScalar(m.scale);
+    const back = id === 'kingdom' && !spot && !quiet ? 'kalapa' : spot;
+    putHero(back ? sideOf(spotOf(back)) : m.world.tile(...m.start), m.startFacing);
+    state.follow = true;
+    // In the kingdom, start with the mountains behind and the land in front.
+    state.turn = id === 'kingdom' ? 1 : 0;
+    state.yaw = Math.PI / 4 + (state.turn * Math.PI) / 2;
+    if (state.level === 0) state.level = 2;
+    Object.assign(state, { x: hero.x, y: hero.y, z: hero.z, zoom: zoomFor(state.level) });
+    buildPins();
+    applyLight();
+    write();
+    audio.play(id);
+    if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`);
+  };
+  if (quiet) await work(); else await curtain(work);
+}
+game.open = open;
+
+// --- the dream: used by the guided practice -----------------------------------
+/** scene: 'bed' lies down in the grove, 'arrive' stands in Kalapa at night, null returns to normal. */
+game.dream = async (scene_) => {
+  closeSpot();
+  await curtain(async () => {
+    if (scene_ && state.id !== 'kalapa') await open('kalapa', { quiet: true });
+    state.dream = scene_;
+    document.body.classList.toggle('dreaming', !!scene_);
+    body(scene_ === 'bed' ? { ...game.look, hat: 'mask' } : game.look, scene_ !== 'bed');
+    hero.blob.visible = scene_ !== 'bed';
+    if (scene_ === 'bed') {
+      const bed = spotOf('dream'), y = state.map.world.heightAt(...bed.at) + 0.28;
+      putHero(sideOf(bed));
+      hero.mesh.position.set(bed.at[0], y, bed.at[1] + 0.1);
+      hero.mesh.rotation.y = 0;
+      hero.facing = 0;
+      state.tilt = 1;
+      Object.assign(state.goal, { x: bed.at[0], y, z: bed.at[1] + 0.1 });
+    } else if (scene_ === 'arrive') {
+      putHero(state.map.world.tile(-2, 8), 1.9);
+      state.tilt = 0;
+      Object.assign(state.goal, { x: 0, y: 3, z: 6 });
+    } else { putHero(sideOf(spotOf('dream'))); state.tilt = 0; state.turn = Math.round(state.turn); state.follow = true; }
+    Object.assign(state, state.goal, { zoom: zoomFor(state.level), pitch: TILTS[state.tilt] });
+    const dark = scene_ || state.night ? 1 : 0;
+    state.nightK = dark;
+    applyLight();
+    paintSky();
+  });
+};
+/** Where a part of the sleeper is on the screen. */
+game.project = (part) => {
+  hero.mesh.updateMatrixWorld(true);
+  const q = hero.figure.userData.parts, y = { nose: 1.02, eyes: 1.06, head: 1.2, neck: 0.8, chest: 0.66, belly: 0.5, hips: 0.38, legs: 0.2, feet: 0.03 }[part];
+  if (part === 'left' || part === 'right') { v.set(0, -0.28, 0.03); q[part === 'left' ? 'armL' : 'armR'].localToWorld(v); } else { v.set(0, y ?? 0.66, 0.2); hero.figure.userData.body.localToWorld(v); }
+  v.project(camera);
+  return [((v.x + 1) / 2) * state.w, ((1 - v.y) / 2) * state.h, state.zoom];
 };
 
+game.setNight = (on) => { state.night = on; store.set('night', on ? '1' : '0'); paintSky(); write(); };
+
+// --- words ------------------------------------------------------------------
 function write() {
   const u = t.ui;
   document.documentElement.lang = t.code;
   document.title = u.docTitle;
   $('title').textContent = t.maps[state.id][0];
   $('subtitle').textContent = t.maps[state.id][1];
-  for (const k of ['places', 'kings', 'about', 'back']) $(`b-${k}`).textContent = u[k];
-  $('b-back').hidden = state.id === 'kingdom';
-  $('b-lang').textContent = t.label;
-  $('b-lang').lang = t.code;
-  $('b-lang').setAttribute('aria-label', `${u.language}: ${t.label}`);
-  for (const [id, k] of [['c-left', 'left'], ['c-right', 'right'], ['c-in', 'in'], ['c-out', 'out'], ['c-tilt', 'tilt']]) {
-    $(id).innerHTML = ICONS[k];
+  for (const k of ['dream', 'person', 'places', 'journal', 'more']) $(`b-${k}`).textContent = u[k];
+  for (const [id, k] of [['c-left', 'left'], ['c-right', 'right'], ['c-in', 'in'], ['c-out', 'out'], ['c-tilt', 'tilt'], ['c-night', state.night ? 'day' : 'night'], ['c-sound', audio.muted() ? 'soundOn' : 'soundOff']]) {
+    $(id).innerHTML = icon(k);
     $(id).title = u[k];
     $(id).setAttribute('aria-label', u[k]);
   }
-  const n = state.night ? 'day' : 'night';
-  $('c-night').innerHTML = `${ICONS[n]}<span class="t"></span>`;
-  $('c-night').lastChild.textContent = u[n];
-  $('c-night').setAttribute('aria-label', u[n]);
-  $('north').textContent = u.north;
   $('map').setAttribute('aria-label', u.mapLabel);
-  $('i-prev').textContent = u.prev;
-  $('i-next').textContent = u.next;
-  $('i-enter').textContent = u.enter;
-  $('i-close').textContent = $('p-close').textContent = u.close;
-  for (const [id, b] of pins) { b.firstChild.textContent = t.places[id][0]; b._w = 0; }
-  if (state.tile) setTile(state.tile, cursor.visible);
-  showInfo();
+  $('i-close').textContent = u.close;
+  $('p-close').innerHTML = icon('close');
+  $('p-close').setAttribute('aria-label', u.close);
+  for (const s of state.map.spots) { const b = pins.get(s.id); b.firstChild.textContent = words(s)[0]; b.setAttribute('aria-label', words(s)[0]); b._w = 0; }
+  showSpot();
 }
-
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-function panel(title, ...body) {
-  $('p-title').textContent = title;
-  $('p-body').replaceChildren(...body);
-  $('panel').showModal();
-  $('panel').scrollTop = 0;
-}
-
-function choices(items) {
-  const ul = el('ul', '', 'list');
-  for (const { text, lang, current, go } of items) {
-    const b = el('button', text), li = el('li');
-    if (lang) b.lang = lang;
-    if (current) b.setAttribute('aria-current', 'true');
-    b.onclick = () => { $('panel').close(); go(); };
-    li.append(b);
-    ul.append(li);
-  }
-  return ul;
-}
-
-function showPlaces() {
-  const body = [];
-  for (const id of ['kingdom', 'kalapa']) {
-    body.push(el('h3', t.maps[id][0]));
-    body.push(choices(PLACE_IDS[id].map((p) => ({
-      text: t.places[p][0], current: id === state.id && p === state.place,
-      go: async () => { if (id !== state.id) await open(id); select(p); },
-    }))));
-  }
-  panel(t.ui.places, ...body);
-}
-const PLACE_IDS = {
-  kingdom: ['kalapa', 'snowRing', 'petals', 'principalities', 'villages', 'rivers', 'innerRing'],
-  kalapa: ['palace', 'king', 'walls', 'pavilions', 'treasures', 'nearLake', 'lotusLake', 'grove', 'mandala', 'peaks', 'innerRing'],
-};
-
-function showKings() {
-  const list = (names, dated) => {
-    const ol = el('ol', '', 'kings');
-    names.forEach(([sa, bo, from, to], i) => {
-      const li = el('li'), d = el('div');
-      li.append(el('b', String(i + 1)), d);
-      d.append(el('span', t.kings.names?.[dated ? i + 7 : i] || sa), el('small', dated && from ? `${bo}, ${from}\u2013${to || ''}` : bo));
-      const y = new Date().getFullYear();
-      if (dated && from <= y && y < to) { li.className = 'now'; d.append(el('small', t.kings.now)); }
-      ol.append(li);
-    });
-    return ol;
-  };
-  const link = el('p');
-  const a = el('a', 'Tibetan Buddhist Encyclopedia');
-  a.href = 'https://www.tibetanbuddhistencyclopedia.com/en/wiki/Kings_of_Shambhala';
-  link.append(`${t.about.source}: `, a);
-  panel(t.kings.title, el('p', t.kings.intro), el('h3', t.kings.dharma), list(DHARMA_KINGS), el('h3', t.kings.kalki), el('p', t.kings.kalkiNote), list(KALKI_KINGS, true), link);
-}
-
-function showAbout() {
-  const src = el('ul');
-  for (const [text, url] of [
-    ['kalachakranet.org: Shambhala', 'https://kalachakranet.org/kalachakra_tantra_shambhala.html'],
-    ['mandalas.life: Description of the Kingdom of Shambhala', 'https://mandalas.life/2018/description-of-the-kingdom-of-shambhala'],
-    ['Himalayan Art Resources: Shambhala, item 2174', 'https://www.himalayanart.org/items/2174'],
-    ['Study Buddhism: Shambhala, Myths and Reality', 'https://studybuddhism.com/en/advanced-studies/history-culture/shambhala/shambhala-myths-and-reality'],
-    ['Wikipedia: Kalapa', 'https://en.wikipedia.org/wiki/Kalapa'],
-  ]) { const li = el('li'), a = el('a', text); a.href = url; li.append(a); src.append(li); }
-  const keys = el('p', t.about.controls);
-  panel(t.about.title, ...t.about.text.map((x) => el('p', x)), el('h3', t.about.controlsTitle), keys, el('h3', t.about.source), src);
-}
+game.write = write;
+game.setLang = async (code) => { await load(code); store.set('lang', code); write(); };
+game.toggleSound = () => { audio.mute(!audio.muted()); write(); };
 
 // --- input ------------------------------------------------------------------
 const touches = new Map();
 let drag = null, pinch = 0;
 function pan(dx, dy) {
-  const k = 1 / (state.ps * state.zoom);
-  const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw), fx = Math.sin(state.yaw), fz = Math.cos(state.yaw);
-  const a = -dx * k, b = (-dy * k) / Math.sin(state.pitch);
-  state.goal.x += rx * a + fx * b;
-  state.goal.z += rz * a + fz * b;
-  clampGoal();
-  Object.assign(state, { x: state.goal.x, z: state.goal.z });
+  const k = 1 / state.zoom, a = -dx * k, b = (-dy * k) / Math.sin(state.pitch), g = state.goal;
+  state.follow = false;
+  g.x = state.x + Math.cos(state.yaw) * a + Math.sin(state.yaw) * b;
+  g.z = state.z - Math.sin(state.yaw) * a + Math.cos(state.yaw) * b;
+  const r = Math.hypot(g.x, g.z), m = state.map.radius - 3;
+  if (r > m) { g.x *= m / r; g.z *= m / r; }
+  Object.assign(state, { x: g.x, z: g.z });
 }
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
@@ -478,7 +612,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); if (drag) drag.far = 99; }
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!touches.has(e.pointerId)) return;
+  if (!touches.has(e.pointerId) || state.dream) return;
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   if (touches.size === 2) {
     const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -500,105 +634,106 @@ function release(e) {
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
 
+const goalMark = new Mesh(new PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.5, depthWrite: false, map: softDisc() }));
+goalMark.visible = false;
+scene.add(goalMark);
+
 const ndc = new Vector2();
 function tap(x, y) {
-  const hit = state.map.world.pick(ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
-  if (!hit) { select(null); setTile(null); return; }
-  select(hit.place, false);
-  if (hit.place && state.place) {
-    // Point at what was touched, not at the usual spot for this place.
-    const h = state.map.world.heightAt(hit.tile.x, hit.tile.z);
-    if (!['palace', 'kalapa', 'king', 'treasures'].includes(hit.place)) pointAt(hit.tile.x, h + 1.6, hit.tile.z);
+  if (state.dream || state.busy) return;
+  closeSpot();
+  // A person or object near the finger comes first.
+  let best = null, near = Math.max(26, state.zoom * 0.55);
+  for (const s of state.map.spots) {
+    if (!s.who && !s.thing) continue;
+    v.set(s.at[0], s.y + (s.who ? 0.65 * state.map.scale : 0.6), s.at[1]).project(camera);
+    const d = Math.hypot(((v.x + 1) / 2) * state.w - x, ((1 - v.y) / 2) * state.h - y);
+    if (d < near) { near = d; best = s; }
   }
-  setTile(hit.tile);
+  if (best) return visit(best.id);
+  const hit = state.map.world.pick(ndc.set((x / state.w) * 2 - 1, 1 - (y / state.h) * 2), camera);
+  if (!hit) return;
+  if (!free(hit.tile) && hit.place && spotOf(hit.place)) return visit(hit.place);
+  goalMark.position.set(hit.tile.x, state.map.world.heightAt(hit.tile.x, hit.tile.z) + 0.04, hit.tile.z);
+  goalMark.visible = goTo(hit.tile, false);
+  if (goalMark.visible) { const end = hero.path.at(-1); if (end) goalMark.position.set(end.x, state.map.world.heightAt(end.x, end.z) + 0.04, end.z); }
 }
+/** The spot within reach, for the Enter key. */
+const close = () => state.map.spots.map((s) => [Math.hypot(s.at[0] - hero.x, s.at[1] - hero.z), s]).filter(([d]) => d < 1.6).sort((a, b) => a[0] - b[0])[0]?.[1];
 
 let wheelAt = 0;
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
-  if (e.timeStamp - wheelAt < 180 || Math.abs(e.deltaY) < 4) return;
+  if (state.dream || e.timeStamp - wheelAt < 180 || Math.abs(e.deltaY) < 4) return;
   wheelAt = e.timeStamp;
   setLevel(state.level + (e.deltaY < 0 ? 1 : -1));
 }, { passive: false });
 
-function moveCursor(sx, sy) {
-  // Arrow keys move along the tiles, matched to the current view.
-  const c = Math.round(Math.cos(state.yaw - Math.PI / 4)), s = Math.round(Math.sin(state.yaw - Math.PI / 4));
-  const [a, b] = [sx * c + sy * s, -sx * s + sy * c];
-  const from = state.tile || { x: Math.round(state.goal.x), z: Math.round(state.goal.z) };
-  const next = state.map.world.tile(from.x + a, from.z + b);
-  if (!next) return;
-  setTile(next);
-  Object.assign(state.goal, { x: next.x, y: Math.min(5, state.map.world.heightAt(next.x, next.z)), z: next.z });
-  if (state.level === 0) state.level = 1;
-}
-
 addEventListener('keydown', (e) => {
-  if ($('panel').open || e.ctrlKey || e.metaKey || e.altKey) return;
-  const onButton = e.target.closest?.('button');
+  if ($('panel').open || state.dream || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  const act = {
-    arrowright: () => moveCursor(1, 0), arrowleft: () => moveCursor(-1, 0), arrowdown: () => moveCursor(0, 1), arrowup: () => moveCursor(0, -1),
+  if (k.startsWith('arrow')) {
+    e.preventDefault();
+    if (state.spot) closeSpot();
+    if (!keys.has(k)) { keys.add(k); hero.path = []; hero.then = null; }
+    return;
+  }
+  const onButton = e.target.closest?.('button');
+  const go = {
     q: () => rotate(-1), e: () => rotate(1), '+': () => setLevel(state.level + 1), '=': () => setLevel(state.level + 1), '-': () => setLevel(state.level - 1),
-    t: toggleTilt, n: toggleNight, ',': () => step(-1), '.': () => step(1), escape: () => (state.place ? select(null) : state.id !== 'kingdom' && open('kingdom')),
-    ...(onButton ? {} : { enter: () => { if (state.place === 'kalapa' && $('i-enter').hidden === false) open('kalapa'); else if (state.tile?.place) { select(state.tile.place, false); cursor.visible = true; } } }),
+    t: () => { state.tilt = 1 - state.tilt; }, n: () => game.setNight(!state.night), m: game.toggleSound, escape: closeSpot,
+    ...(onButton ? {} : { enter: () => { if (state.spot) { if ($('i-act').hidden) closeSpot(); else act(); } else { const s = close(); if (s) openSpot(s.id); } } }),
   }[k];
-  if (act) { e.preventDefault(); act(); }
+  if (go) { e.preventDefault(); go(); }
 });
-
-function toggleTilt() { state.tilt = 1 - state.tilt; }
-function toggleNight() { state.night = !state.night; store.set('night', state.night ? '1' : '0'); paintSky(); write(); }
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => audio.wake(), { capture: true });
 
 $('c-left').onclick = () => rotate(-1);
 $('c-right').onclick = () => rotate(1);
 $('c-in').onclick = () => setLevel(state.level + 1);
 $('c-out').onclick = () => setLevel(state.level - 1);
-$('c-tilt').onclick = toggleTilt;
-$('c-night').onclick = toggleNight;
-$('b-back').onclick = () => open('kingdom');
-$('b-places').onclick = showPlaces;
-$('b-kings').onclick = showKings;
-$('b-about').onclick = showAbout;
-$('b-lang').onclick = () => panel(t.ui.language, choices(LANGS.map((l) => ({
-  text: l.label, lang: l.code, current: l.code === t.code,
-  go: async () => { await load(l.code); store.set('lang', l.code); write(); },
-}))));
-$('i-prev').onclick = () => step(-1);
-$('i-next').onclick = () => step(1);
-$('i-enter').onclick = () => open('kalapa');
-$('i-close').onclick = () => { select(null); canvas.focus({ preventScroll: true }); };
-$('p-close').onclick = () => $('panel').close();
-$('panel').onclick = (e) => { if (e.target === $('panel')) $('panel').close(); };
-addEventListener('hashchange', () => { const id = location.hash.slice(1); if (MAKERS[id] && id !== state.id) open(id); });
+$('c-tilt').onclick = () => { state.tilt = 1 - state.tilt; };
+$('c-night').onclick = () => game.setNight(!state.night);
+$('c-sound').onclick = game.toggleSound;
+$('b-dream').onclick = () => { closeSpot(); showPractice(game); };
+$('b-person').onclick = () => { closeSpot(); showCreator(game); };
+$('b-places').onclick = () => { closeSpot(); showPlaces(game); };
+$('b-journal').onclick = () => { closeSpot(); showJournal(game); };
+$('b-more').onclick = () => { closeSpot(); showMore(game); };
+$('i-act').onclick = act;
+$('i-close').onclick = () => { closeSpot(); canvas.focus({ preventScroll: true }); };
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (MAKERS[id] && id !== state.id && !state.dream) open(id); });
 addEventListener('resize', () => { resize(); for (const b of pins.values()) b._w = 0; });
 document.fonts.addEventListener?.('loadingdone', () => { for (const b of pins.values()) b._w = 0; });
 
 // --- loop -------------------------------------------------------------------
-let last = 0, flow = -1;
+let last = 0;
 function frame(ms) {
+  requestAnimationFrame(frame);
+  if (!state.map) return;
   const time = ms / 1000, dt = Math.min(0.05, time - last);
   last = time;
-  const k = calm.matches ? 1 : 1 - Math.exp(-dt * 7);
+  const k = calm.matches ? 1 : 1 - Math.exp(-dt * 7), still = calm.matches ? 0 : time;
+  if (state.dream && !calm.matches) state.turn += dt * 0.012;
   state.yaw = lerp(state.yaw, Math.PI / 4 + (state.turn * Math.PI) / 2, k);
   state.pitch = lerp(state.pitch, TILTS[state.tilt], k);
   state.zoom = lerp(state.zoom, zoomFor(state.level), k);
+  moveHero(dt, time);
+  if (state.dream === 'bed') animate(hero.figure, 'lie', still);
+  if (!hero.path.length) goalMark.visible = false;
   for (const c of ['x', 'y', 'z']) state[c] = lerp(state[c], state.goal[c], k);
-  const night = state.night ? 1 : 0;
+  const night = state.night || state.dream ? 1 : 0;
   if (state.nightK !== night) {
     state.nightK = Math.abs(state.nightK - night) < 0.01 ? night : lerp(state.nightK, night, k);
     applyLight();
   }
   placeCamera();
-  moveActors(state.map, calm.matches ? 0 : dt, calm.matches ? 0 : time);
-  const f = calm.matches ? 0 : Math.floor(time * 5);
-  if (f !== flow) { flow = f; state.map.world.flow(f); }
-  mark.rotation.y = state.yaw;
-  mark.position.y = markY + (calm.matches ? 0 : Math.floor(Math.abs(Math.sin(time * 3)) * 4) / 10);
-  cursor.material.opacity = 0.35 + 0.15 * Math.sin(time * 5);
-  $('needle').style.transform = `rotate(${state.yaw}rad)`;
+  moveActors(state.map, calm.matches ? 0 : dt, still);
+  state.map.world.flow(still);
   movePins();
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 
 async function start() {
@@ -610,8 +745,11 @@ async function start() {
     return;
   }
   resize();
+  game.dress({});
   const id = location.hash.slice(1);
   await open(MAKERS[id] ? id : 'kingdom', { quiet: true });
   requestAnimationFrame(frame);
+  $('fade').classList.add('off');
+  if (!store.get('met')) showCreator(game, null, true);
 }
 start();
