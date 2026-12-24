@@ -20,6 +20,16 @@ Las dos apps salen de la misma web (`apps/web`) y llevan todo adentro. La versi�
    | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` | `bash scripts/crear-clave-android.sh`, una sola vez |
    | `GOOGLE_PLAY_STORE` | a mano, en Settings, Secrets and variables, Actions. La cuenta de servicio necesita permiso sobre esta app en Play Console |
 
+### Sin la Mac, solo con el navegador
+
+El workflow firma la app de iPhone en GitHub, pero Apple solo lo permite con una clave de rol **Admin**. Con una de App Manager falla al firmar.
+
+1. En App Store Connect: Users and Access, Integrations, App Store Connect API, botón +, rol **Admin**. Descarga el `.p8`: se puede bajar una sola vez. En esa página están también el Key ID y el Issuer ID.
+2. En GitHub, en este repositorio: Settings, Secrets and variables, Actions, New repository secret. Carga `APPLE_APP_STORE` (todo el texto del `.p8`), `APPLE_KEY_ID`, `APPLE_ISSUER_ID` y `APPLE_TEAM_ID`.
+3. Crea la app en App Store Connect antes del primer envío.
+
+Esa clave da acceso completo a la cuenta: guárdala en un lugar seguro y no la mandes por chat. La misma sirve para todas las apps.
+
 ## Enviar una versión
 
 En GitHub: Actions, **Publicar apps**, Run workflow.

@@ -3,7 +3,7 @@
 #
 # Secrets del repositorio que usa (Settings → Secrets and variables → Actions):
 #   iPhone:  APPLE_APP_STORE (contenido del .p8 de la App Store Connect API),
-#            APPLE_KEY_ID, APPLE_ISSUER_ID, APPLE_TEAM_ID
+#            APPLE_KEY_ID, APPLE_ISSUER_ID, APPLE_TEAM_ID. La clave tiene que ser de rol Admin para poder firmar.
 #   Android: GOOGLE_PLAY_STORE (JSON de la cuenta de servicio),
 #            ANDROID_KEYSTORE (keystore en base64), ANDROID_KEYSTORE_PASSWORD,
 #            ANDROID_KEY_ALIAS (opcional, por defecto "upload")
@@ -137,7 +137,8 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$API_KEY_PATH" \
             -authenticationKeyID "$KEY_ID" \
-            -authenticationKeyIssuerID "$ISSUER_ID"
+            -authenticationKeyIssuerID "$ISSUER_ID" \
+            || { echo "::error::No se pudo firmar o subir. Si dice 'Cloud signing permission error', la clave de la API no tiene rol Admin."; exit 1; }
           echo "Subida la versión build ${{ github.run_number }}. Aparece en TestFlight en unos minutos." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Borrar la clave
