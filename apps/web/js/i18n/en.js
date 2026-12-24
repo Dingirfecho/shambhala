@@ -305,7 +305,7 @@ export default {
     meet: ["{name}, I was waiting for you. I am Tara, the one they call Green Tara. I keep travellers company, and I come at once when someone is afraid.", "Where am I?"],
     where: ["This is the pass between the snow mountains. On the other side is Shambhala, a kingdom shaped like a lotus. At its heart is Kalapa, the capital, where the king teaches. People arrive through practice, and also in dreams.", "How do I arrive in a dream?"],
     how: ["Just as you are doing now, step by step. First feel the ground. Then listen. The picture comes last. The better you know this place by day, the easier it will be to find at night. Shall we go?", "Let us go"],
-    fear: ["That is natural. Place a hand on your heart and breathe with me three times. If something frightens you in a dream, call me: OM TARE TUTTARE TURE SOHA. I will come at once.", "I can go on now"],
+    fear: ["That is natural. Place a hand on your heart and breathe with me three times. If something frightens you in a dream, call me: NAMO ARYA TARA YE. I will come at once.", "I can go on now"],
     threshold: ["Here is the threshold. Cross it with a single slow step, and notice what changes: the air, the light, the sound. Tonight you can begin again from this arch.", "Cross"],
     land: ["This is Shambhala. Eight petals open around the centre, and the snow mountains protect them. Look at the whole lotus for a moment, then imagine it opening in your own heart.", "Follow Tara"],
     road: ["Many people live here. You can walk up to anyone and talk: each of them will teach you something for your dream. Now look at the road ahead and feel how it climbs.", "Follow Tara"],

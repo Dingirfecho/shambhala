@@ -301,7 +301,7 @@ export default {
     meet: ["{name}, eu estava à sua espera. Sou Tara, a que chamam de Tara Verde. Acompanho quem viaja e venho na mesma hora quando alguém tem medo.", "Onde estou?"],
     where: ["Esta é a passagem entre as montanhas nevadas. Do outro lado está Shambhala, um reino em forma de lótus. No seu coração fica Kalapa, a capital, onde o rei ensina. Chega-se pela prática, e também em sonhos.", "Como se chega em um sonho?"],
     how: ["Como agora, passo a passo. Primeiro sinta o chão. Depois escute. A imagem chega por último. Quanto melhor você conhecer o lugar de dia, mais fácil será encontrá-lo de noite. Vamos?", "Vamos"],
-    fear: ["É natural. Ponha uma mão no coração e respire comigo três vezes. Se algo assustar você em um sonho, me chame: OM TARE TUTTARE TURE SOHA. Eu vou na mesma hora.", "Já posso continuar"],
+    fear: ["É natural. Ponha uma mão no coração e respire comigo três vezes. Se algo assustar você em um sonho, me chame: NAMO ARYA TARA YE. Eu vou na mesma hora.", "Já posso continuar"],
     threshold: ["Aqui está o limiar. Atravesse com um só passo, devagar, e perceba o que muda: o ar, a luz, o som. Esta noite você pode começar de novo a partir deste arco.", "Atravessar"],
     land: ["Isto é Shambhala. Oito pétalas se abrem em volta do centro, e as montanhas nevadas as protegem. Olhe o lótus inteiro por um momento e depois imagine que ele se abre no seu próprio coração.", "Seguir Tara"],
     road: ["Muita gente vive aqui. Você pode se aproximar de qualquer pessoa e conversar: cada uma vai lhe ensinar algo para o seu sonho. Agora olhe o caminho à frente e sinta como ele sobe.", "Seguir Tara"],

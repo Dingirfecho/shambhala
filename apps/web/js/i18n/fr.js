@@ -307,7 +307,7 @@ export default {
     meet: ["{name}, je t’attendais. Je suis Tara, celle qu’on appelle Tara Verte. J’accompagne les personnes qui voyagent, et je viens aussitôt quand quelqu’un a peur.", "Où suis-je ?"],
     where: ["Voici le col entre les montagnes enneigées. De l’autre côté se trouve Shambhala, un royaume en forme de lotus. En son cœur se trouve Kalapa, la capitale, où le roi enseigne. On y arrive par la pratique, et aussi en rêve.", "Comment y arriver en rêve ?"],
     how: ["Comme maintenant, pas à pas. D’abord, sens le sol. Ensuite, écoute. L’image vient en dernier. Mieux tu connaîtras ce lieu le jour, plus il sera facile de le retrouver la nuit. On y va ?", "Allons-y"],
-    fear: ["C’est naturel. Pose une main sur ton cœur et respire trois fois avec moi. Si quelque chose te fait peur dans un rêve, appelle-moi : OM TARE TUTTARE TURE SOHA. Je viens aussitôt.", "Je peux continuer"],
+    fear: ["C’est naturel. Pose une main sur ton cœur et respire trois fois avec moi. Si quelque chose te fait peur dans un rêve, appelle-moi : NAMO ARYA TARA YE. Je viens aussitôt.", "Je peux continuer"],
     threshold: ["Voici le seuil. Franchis-le d’un seul pas, lentement, et remarque ce qui change : l’air, la lumière, le son. Cette nuit, tu pourras repartir de cette arche.", "Franchir le seuil"],
     land: ["Voici Shambhala. Huit pétales s’ouvrent autour du centre, et les montagnes enneigées les protègent. Regarde tout le lotus un moment, puis imagine qu’il s’ouvre dans ton propre cœur.", "Suivre Tara"],
     road: ["Beaucoup de gens vivent ici. Tu peux t’approcher de n’importe qui et parler : chaque personne t’apprendra quelque chose pour ton rêve. Maintenant, regarde le chemin devant toi et sens comme il monte.", "Suivre Tara"],
