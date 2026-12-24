@@ -147,7 +147,8 @@ export function showCreator(game, focus, first, then) {
   right.append(tabs, form);
   box.append(stand, right);
   onClose = () => { drawing++; stage.stop(); game.dress(look); store.set('met', '1'); then?.(); };
-  show(first ? c.first : c.title, ...(first ? [el('p', c.intro)] : []), box);
+  const fresh = first && !store.get('met');
+  show(fresh ? c.first : c.title, ...(fresh ? [el('p', c.intro)] : []), box);
   fill();
 }
 

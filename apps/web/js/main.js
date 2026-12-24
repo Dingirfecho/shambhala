@@ -853,6 +853,6 @@ async function start() {
   await open(arrival.mapFor(MAKERS[id] ? id : 'kingdom'), { quiet: true });
   requestAnimationFrame(frame);
   $('fade').classList.add('off');
-  if (!store.get('met')) showCreator(game, null, true, arrival.begin); else arrival.begin();
+  showCreator(game, null, true, arrival.begin); // always the first thing, with the saved character if there is one
 }
 start();

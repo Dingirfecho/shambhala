@@ -19,7 +19,7 @@ const STATIONS = [
 const PACE = 2.5; // tiles a second, for both
 const turnTo = (mesh, want, k) => { const d = ((want - mesh.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; mesh.rotation.y += d * k; };
 
-let game, step = null, page = 0, waiting = false, wide = false, tale = null, clock = 0;
+let game, begun = false, step = null, page = 0, waiting = false, wide = false, tale = null, clock = 0;
 const tara = { map: null, tile: null, x: 0, z: 0, path: [], next: null, figure: null, mesh: null, hold: 0 };
 export const tag = el('span', '', 'me tara');
 tag.hidden = true;
@@ -43,6 +43,7 @@ export function init(g) {
 export const mapFor = (id) => (step === null ? id : STATIONS[step].map);
 
 export function begin() {
+  begun = true;
   if (step !== null) return lead(step, true);
   const last = +store.get('visit') || 0;
   store.set('visit', Date.now());
@@ -137,7 +138,7 @@ export function entered(id) {
   if (step === null) { leave(); return; }
   const i = STATIONS.findIndex((s, k) => k >= step && s.map === id);
   leave();
-  if (i >= 0 && store.get('met')) queueMicrotask(() => lead(i, true));
+  if (i >= 0 && begun) queueMicrotask(() => lead(i, true));
 }
 
 /** She comes when she is called. */
