@@ -1,7 +1,7 @@
 // The windows: character, practice, places, journal and the rest.
 import { LANGS, t } from './i18n.js';
 import { $, button, el, store } from './dom.js';
-import { KALAPA_SPOTS, KINGDOM_SPOTS } from './maps.js';
+import { KALAPA_SPOTS, KINGDOM_SPOTS, PASS_SPOTS } from './maps.js';
 import { DHARMA_KINGS, KALKI_KINGS } from './kings.js';
 import { BACKS, BEADS, BEARDS, CLOTHS, COUTURE, EYES, FACES, FORMS, HAIRS, HAIR_STYLES, HATS, LEGS, NECKS, PATTERNS, randomLook, ROBES, SHOES, SHORT, SKINS, STONES } from './people.js';
 import { BEINGS, GROUPS, startOf } from './beings.js';
@@ -9,6 +9,7 @@ import { portrait, preview } from './studio.js';
 import { guide, PACES, setGuide } from './guide.js';
 import { keep, minutes, practice, settings, TEACHING, voiceFor } from './practice.js';
 import { muted } from './audio.js';
+import { call } from './arrival.js';
 
 const panel = $('panel');
 let onClose = null;
@@ -73,7 +74,7 @@ function gallery(legend, options, value, change, lookOf, full) {
 }
 
 const TABS = ['being', 'body', 'clothes', 'extras'];
-export function showCreator(game, focus, first) {
+export function showCreator(game, focus, first, then) {
   const c = t.look, look = { ...game.look }, box = el('div'), stand = el('div'), canvas = el('canvas'), side = el('div'), form = el('div'), tabs = el('div', '', 'tabs');
   let tab = focus ? 'extras' : 'being';
   box.id = 'look';
@@ -91,8 +92,9 @@ export function showCreator(game, focus, first) {
 
   const about = el('p', '', 'note');
   const nameOf = (id) => { const [n] = t.beings[id]; return Array.isArray(n) ? n[FORMS.indexOf(look.form)] : n; };
-  const set = (k) => (v) => { look[k] = v; stage.set(look); };
-  const become = (being, version) => { Object.assign(look, startOf(being, version)); if (BEINGS[being].parts) look.hat = 'none'; stage.set(look); about.textContent = t.beings[being][1]; };
+  const keepLook = () => store.set('look', JSON.stringify(look)); // kept at every change, so that nothing is lost
+  const set = (k) => (v) => { look[k] = v; stage.set(look); keepLook(); };
+  const become = (being, version) => { Object.assign(look, startOf(being, version)); if (BEINGS[being].parts) look.hat = 'none'; stage.set(look); keepLook(); about.textContent = t.beings[being][1]; };
   const pick = (k, names, values, title = c[k]) => choose(title, named(values, names), look[k], set(k));
   const tint = (k, hex, title = c[k]) => choose(title, colours(hex, title), look[k], set(k));
   const show3 = (k, names, values, title, full) => gallery(title, named(values, names), look[k], set(k), (v) => ({ ...look, [k]: v }), full);
@@ -102,8 +104,8 @@ export function showCreator(game, focus, first) {
       const name = el('div', '', 'field'), l = el('label', c.name), i = el('input');
       Object.assign(i, { type: 'text', maxLength: 24, value: look.name, id: 'look-name', autocomplete: 'off' });
       l.htmlFor = i.id;
-      i.oninput = () => { look.name = i.value.trim(); };
-      name.append(l, i);
+      i.oninput = () => { look.name = i.value.trim(); keepLook(); };
+      name.append(l, i, el('p', store.works ? c.kept : c.notKept, 'note'));
       about.textContent = t.beings[look.being][1];
       const beings = GROUPS.map((g, k) => {
         const ids = Object.keys(BEINGS).filter((id) => BEINGS[id].group === g);
@@ -139,18 +141,19 @@ export function showCreator(game, focus, first) {
     tabs.replaceChildren(...TABS.map((k, i) => { const b = button(c.tabs[i], () => { tab = k; fill(); panel.scrollTop = 0; tabs.children[i].focus(); }); b.setAttribute('aria-pressed', String(k === tab)); return b; }));
   };
   side.className = 'side';
-  side.append(button(c.random, () => { Object.assign(look, randomLook()); stage.set(look); fill(); }, 'act'), button(first ? c.start : c.save, () => panel.close(), 'act main'));
+  side.append(button(c.random, () => { Object.assign(look, randomLook()); stage.set(look); keepLook(); fill(); }, 'act'), button(first ? c.start : c.save, () => panel.close(), 'act main'));
   stand.append(canvas, side);
   const right = el('div');
   right.append(tabs, form);
   box.append(stand, right);
-  onClose = () => { drawing++; stage.stop(); game.dress(look); store.set('met', '1'); if (first) hint(t.ui.hint); };
+  onClose = () => { drawing++; stage.stop(); game.dress(look); store.set('met', '1'); then?.(); };
   show(first ? c.first : c.title, ...(first ? [el('p', c.intro)] : []), box);
   fill();
 }
 
 /** A short line that goes away by itself. */
 export function hint(text) {
+  $('hint')?.remove();
   const p = el('p', text, 'win');
   p.id = 'hint';
   p.setAttribute('role', 'status');
@@ -229,7 +232,7 @@ export function showJournal(game, after) {
 // --- places, kings, about ---------------------------------------------------------------
 export function showPlaces(game) {
   const body = [];
-  for (const [id, spots] of [['kingdom', KINGDOM_SPOTS], ['kalapa', KALAPA_SPOTS]]) {
+  for (const [id, spots] of [['pass', PASS_SPOTS], ['kingdom', KINGDOM_SPOTS], ['kalapa', KALAPA_SPOTS]]) {
     body.push(el('h3', t.maps[id][0]), list(spots.map(([s]) => ({ text: (t.spots[s] || t.places[s])[0], go: () => game.jump(s, id) }))));
   }
   show(t.ui.places, ...body);
@@ -244,6 +247,7 @@ function guideChoices() {
 }
 export function showMore(game) {
   show(t.ui.more, list([
+    { text: t.arrival.call, go: call },
     { text: t.ui.kings, go: showKings }, { text: t.ui.about, go: showAbout }, { text: t.ui.language, go: () => showLanguages(game) },
     { text: muted() ? t.ui.soundOn : t.ui.soundOff, go: game.toggleSound },
   ]), ...guideChoices());

@@ -1,6 +1,6 @@
 # Shambhala
 
-Un mundo isométrico para aprender a soñar con Shambhala. Se crea un personaje, se camina por el reino y por su capital, Kalapa, se habla con su gente y se hace una práctica guiada de sueño. Por ahora es una página web.
+Un mundo isométrico para aprender a soñar con Shambhala. Se crea un personaje, que queda guardado en el navegador. Tara Verde lo recibe en un paso entre montañas nevadas y lo guía hasta Kalapa. Después se camina por el reino y por su capital, Kalapa, se habla con su gente y se hace una práctica guiada de sueño. Por ahora es una página web.
 
 ## Verlo
 
@@ -16,7 +16,7 @@ Después, abrir `http://localhost:8000/apps/web/`. Con `#kalapa` al final se ent
 
 Todo está en `apps/web/`:
 
-- `js/maps.js`: los dos mapas, casilla por casilla, y los puntos de interacción.
+- `js/maps.js`: los tres mapas (el paso, el reino y Kalapa), casilla por casilla, y los puntos de interacción.
 - `js/world.js`: convierte los mapas en geometría 3D y resuelve qué se tocó.
 - `js/textures.js`: texturas y nubes. Se dibujan por código, no hay imágenes.
 - `js/people.js` y `js/studio.js`: personas y animales, retratos y vista previa del personaje.
@@ -24,12 +24,13 @@ Todo está en `apps/web/`:
 - `js/wardrobe.js`: la ropa, el calzado y lo que se lleva en el cuello y la espalda.
 - `js/clay.js`: arma cada figura con formas simples.
 - `js/guide.js`: la guía que va contando cómo imaginar Shambhala al caminar y girar.
+- `js/arrival.js`: la llegada con Tara Verde: dónde se detiene, qué dice y cómo acompaña.
 - `js/walk.js`: busca el camino entre casillas.
 - `js/practice.js`: la práctica guiada, sus etapas y sus tiempos.
 - `js/audio.js`: la música y los sonidos, sintetizados con muestras de 4 bits.
 - `js/windows.js`: personaje, práctica, lugares, cuaderno de sueños y demás ventanas.
 - `js/main.js`: cámara, luz, caminata y controles.
-- `js/i18n/`: los textos en inglés, español, portugués, francés, griego e hindi. Las conversaciones están en `talk` y `asks`, y la guía en `guide`.
+- `js/i18n/`: los textos en inglés, español, portugués, francés, griego e hindi. Las conversaciones están en `talk` y `asks`, la guía en `guide` y lo que dice Tara en `arrival`.
 - `js/kings.js`: los treinta y dos reyes.
 - `vendor/three.min.js`: three.js, solo las partes que se usan (licencia MIT).
 - `fonts/`: Alegreya y Tiro Devanagari Hindi (licencia OFL).

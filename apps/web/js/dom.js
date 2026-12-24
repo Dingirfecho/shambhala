@@ -2,6 +2,8 @@
 export const $ = (id) => document.getElementById(id);
 export const store = {
   get(k) { try { return localStorage.getItem(`shambhala.${k}`); } catch { return null; } },
+  /** Whether this browser lets the page keep things. */
+  get works() { try { localStorage.setItem('shambhala.test', '1'); localStorage.removeItem('shambhala.test'); return true; } catch { return false; } },
   set(k, v) { try { localStorage.setItem(`shambhala.${k}`, v); } catch { /* private mode */ } },
 };
 export const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };

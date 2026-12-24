@@ -28,6 +28,8 @@ export const NECKS = ['none', 'khata', 'scarf', 'pearls', 'coral', 'gau'];
 export const BACKS = ['none', 'cape', 'ribbon', 'pack', 'parasol'];
 export { SHORT };
 
+/** Green Tara, who receives travellers at the pass. */
+export const TARA = { form: 'f', lady: true, tone: '#63b374', hair: 'long', hairColor: 0, eyes: 0, robe: 'deity', color: 1, trim: 3, hat: 'crown', back: 'ribbon', scarf: '#8fd0dc', shoes: 'bare', holds: 'utpala', mala: false, face: 'dot' };
 export const DEFAULT = {
   name: '', being: 'human', form: 'n', skin: 1, eyes: 0, hair: 'short', hairColor: 0, beard: 'none', robe: 'chuba', color: 6, trim: 3, pattern: 'plain', legs: 'fitted', low: 9, shoes: 'boots', shoe: 14,
   hat: 'none', face: 'none', neck: 'none', back: 'none', stone: 0, beads: 0, build: 1, tall: 1,
@@ -60,7 +62,7 @@ const heroMat = new MeshLambertMaterial({ vertexColors: true, transparent: true 
 
 // Large dark eyes, brows and a small mouth; no nose, as in the tactics games of the time.
 function face(cfg) {
-  const skin = SKINS[cfg.skin], brow = HAIRS[cfg.hairColor], kind = BEINGS[cfg.being].face, eye = EYES[cfg.eyes];
+  const skin = (cfg.tone || SKINS[cfg.skin]), brow = HAIRS[cfg.hairColor], kind = BEINGS[cfg.being].face, eye = EYES[cfg.eyes];
   const beast = kind === 'beast' || kind === 'fierceBeast', fierce = kind === 'fierce' || kind === 'fierceBeast', id = [BEINGS[cfg.being].patch, skin, brow, eye, cfg.form, cfg.lady, cfg.closed, cfg.stubble, kind, cfg.face === 'paint'].join();
   if (faceMats[id]) return faceMats[id];
   const c = canvas(512, 256), g = c.getContext('2d');
@@ -150,7 +152,7 @@ function hairAndHat(k, cfg, gems) {
   if (h === 'bob') k.turned([[0.235, -0.2], [0.265, -0.12], [0.262, 0.02], [0.2, 0.12]], col, { open: 0.8, at: [0, 0, -0.045], size: [1, 1, 0.86], ...o });
   if (h === 'long') {
     k.turned([[0.05, -0.62], [0.17, -0.5], [0.21, -0.25], [0.25, -0.05], [0.2, 0.1]], col, { at: [0, 0, -0.1], size: [1, 1, 0.55], ...o });
-    for (const s of [-1, 1]) k.limb([s * 0.2, -0.3, 0.09], [s * 0.225, 0.03, 0.08], 0.018, 0.05, col);
+    for (const s of [-1, 1]) if (cfg.robe === 'deity') k.limb([s * 0.215, -0.17, 0.06], [s * 0.225, 0.05, 0.05], 0.012, 0.034, col); else k.limb([s * 0.2, -0.3, 0.09], [s * 0.225, 0.03, 0.08], 0.018, 0.05, col);
   }
   if (h === 'topknot' && (!covered || hat === 'crown' || (hat === 'none' && BEINGS[cfg.being].parts?.includes('tiara')))) { k.ball([0, 0.32, -0.04], [0.085, 0.1, 0.085], col, o); k.add(new TorusGeometry(0.062, 0.018, 8, 16), { at: [0, 0.25, -0.03], turn: [Math.PI / 2, 0, 0], color: '#e0ab3e' }); }
   if (h === 'bun') { k.ball([0, 0.03, -0.27], [0.11, 0.1, 0.09], col, o); k.limb([-0.14, 0.09, -0.29], [0.14, 0.03, -0.3], 0.01, 0.014, '#e0ab3e'); }
@@ -226,7 +228,7 @@ export function person(cfg, { hero = false } = {}) {
   const c = { ...DEFAULT, ...cfg };
   if (cfg.lady && !cfg.form) c.form = 'f';
   if (!BEINGS[c.being]) c.being = 'human';
-  const main = CLOTHS[c.color], trim = CLOTHS[c.trim], low = CLOTHS[c.low], shoe = CLOTHS[c.shoe], skin = SKINS[c.skin], hair = HAIRS[c.hairColor], wide = [0.9, 1, 1.12][c.build];
+  const main = CLOTHS[c.color], trim = CLOTHS[c.trim], low = CLOTHS[c.low], shoe = CLOTHS[c.shoe], skin = c.tone || SKINS[c.skin], hair = HAIRS[c.hairColor], wide = [0.9, 1, 1.12][c.build];
   c.stubble = c.hair === 'shaved' && !BEINGS[c.being].face && c.being !== 'phitakhon';
   const parts = {}, root = new Group(), body = new Group();
   root.add(body);
@@ -273,11 +275,11 @@ export function person(cfg, { hero = false } = {}) {
     }
     if (s < 0 && c.mala !== false && !c.spear) a.add(new OctahedronGeometry(1), { at: [-0.043, -0.29, 0.045], size: [0.034, 0.066, 0.034], color: STONES[c.stone], shade: (v) => 0.85 + v * 0.35 });
     if (s < 0 && c.spear) { a.limb([-0.05, -0.62, 0.05], [-0.05, 0.62, 0.05], 0.014, 0.014, '#7a4e30'); a.add(new CylinderGeometry(0.002, 0.04, 0.17, 6), { at: [-0.05, 0.7, 0.05], size: [1, 1, 0.4], color: '#dfe5ee' }); a.ball([-0.05, 0.6, 0.05], [0.03, 0.025, 0.03], '#c0392f'); }
-    if (c.holds && s < 0) held(a, c.holds);
+    if (c.holds === 'utpala') { if (s > 0) utpala(a); } else if (c.holds && s < 0) held(a, c.holds);
     put(s < 0 ? 'armR' : 'armL', a, [s * (c.form === 'm' ? 0.176 : 0.165) * wide, 0.715, 0]);
   }
   bodyParts(c.being, () => new Clay(), put, { skin, hair, main, trim });
-  if (c.back === 'ribbon') { const r = new Clay(); ribbon(r, trim); put('ribbon', r, [0, 0, 0]); }
+  if (c.back === 'ribbon') { const r = new Clay(); ribbon(r, c.scarf || trim); put('ribbon', r, [0, 0, 0]); }
 
   const head = new Group();
   head.position.set(0, 1.035, 0.012);
@@ -297,6 +299,13 @@ export function person(cfg, { hero = false } = {}) {
   for (const s of [-1, 1]) { if (!own) k.ball([s * HEAD * 0.99, -0.02, 0.005], [0.028, 0.045, 0.034], skin); if (c.lady) k.ball([s * HEAD * 1.04, -0.075, 0.01], 0.016, '#2f8f8c'); }
   const gems = new Clay();
   hairAndHat(k, c, gems);
+  if (c.robe === 'deity') { // half of the hair is tied up behind the crown
+    k.ball([0, 0.3, -0.05], [0.09, 0.115, 0.09], hair, { shade: (v, a) => 0.75 + v * 0.35 + Math.sin(a * 11) * 0.06 });
+    k.ball([0, 0.425, -0.05], [0.028, 0.045, 0.028], '#e0ab3e'); k.add(new TorusGeometry(0.075, 0.017, 8, 20), { at: [0, 0.235, -0.05], turn: [Math.PI / 2, 0, 0], color: '#e0ab3e' });
+    // the disc of light behind the head
+    k.add(new CylinderGeometry(0.4, 0.4, 0.014, 48), { at: [0, 0.07, -0.4], turn: [Math.PI / 2, 0, 0], color: '#cdeccb', shade: () => 1.05 });
+    k.add(new TorusGeometry(0.4, 0.018, 8, 56), { at: [0, 0.07, -0.395], color: '#f2cd63', shade: () => 1 });
+  }
   headParts(c.being, k, { skin, hair, trim, R: HEAD, bare: c.hat === 'none' });
   put('hair', k, [0, 0, 0], head);
   if (gems.p.length) put('gems', gems, [0, 0, 0], head, false);
@@ -318,6 +327,19 @@ function held(a, what) {
   if (what === 'lute') { a.ball([0.05, -0.2, 0.19], [0.1, 0.12, 0.05], '#a5633a'); a.limb([0.08, -0.12, 0.2], [0.27, 0.22, 0.2], 0.022, 0.016, '#6d3b2a'); }
   if (what === 'book') a.add(new CylinderGeometry(0.1, 0.1, 0.05, 4), { at: [0.03, -0.24, 0.16], turn: [0.5, 0.78, 0], size: [1.4, 1, 0.8], color: '#d9992b' });
   if (what === 'basket') { a.turned([[0.05, 0], [0.1, 0.09], [0.105, 0.1]], '#b98a4e', { at }); for (let i = 0; i < 5; i++) a.ball([at[0] + Math.cos(i) * 0.05, at[1] + 0.11, at[2] + Math.sin(i) * 0.05], 0.034, ['#d0453f', '#f2a3c0', '#f7d469'][i % 3]); }
+}
+
+/** A blue lotus in the left hand. The stem climbs past the shoulder and opens beside the ear. */
+function utpala(a) {
+  const stem = [[0.045, -0.36, 0.07], [0.075, -0.2, 0.1], [0.12, 0, 0.09], [0.16, 0.18, 0.05], [0.165, 0.29, 0.03]];
+  for (let i = 1; i < stem.length; i++) a.limb(stem[i - 1], stem[i], 0.012, 0.012, '#3d8a4e');
+  a.ball([0.105, 0.03, 0.12], [0.05, 0.014, 0.034], '#4c9d59', { turn: [0.4, 0, 0.5] });
+  const [x, y, z] = [0.165, 0.33, 0.03], petals = [[8, 0.075, 0.95, '#3a66c4'], [7, 0.048, 0.5, '#5b8de0'], [5, 0.022, 0.18, '#a6c8f7']];
+  for (const [n, r, lean, color] of petals) for (let i = 0; i < n; i++) {
+    const q = (i / n) * 6.283 + r * 9;
+    a.add(new SphereGeometry(1, 8, 8), { at: [x + Math.sin(q) * r, y + 0.045 - lean * 0.02, z + Math.cos(q) * r], turn: [Math.cos(q) * lean, 0, -Math.sin(q) * lean], size: [0.03, 0.075, 0.022], color, shade: (v) => 0.75 + v * 0.4 });
+  }
+  a.ball([x, y + 0.03, z], 0.022, '#f2cd63');
 }
 
 /** Poses. time in seconds, speed 0..1 of walking. */
@@ -342,6 +364,7 @@ export function animate(p, pose, time) {
     const w = time * 9.5;
     q.legL.rotation.x = s(w) * 0.75; q.legR.rotation.x = -s(w) * 0.75;
     q.armL.rotation.set(-s(w) * 0.6, 0, 0.12); q.armR.rotation.set(s(w) * 0.6, 0, -0.12);
+    if (p.userData.cfg.robe === 'deity') { q.armL.rotation.set(s(w) * 0.04, 0, 0.1); q.armR.rotation.set(-0.32 + s(w) * 0.08, 0, -0.12); q.legL.rotation.x *= 0.5; q.legR.rotation.x *= 0.5; }
     body.position.y = Math.abs(s(w)) * 0.045;
     body.rotation.x = 0.06; body.rotation.z = s(w) * 0.03;
   } else if (pose === 'dance') {

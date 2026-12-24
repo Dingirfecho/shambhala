@@ -23,6 +23,7 @@ export class World {
     this.materials = [];
     this.uCam = { value: new Vector2(0, 1) }; // direction towards the camera, on the ground
     this.ring = false;
+    this.along = null; // [sway, bend]: the mountains follow a road, x = sway * sin(z * bend), instead of a circle
   }
 
   key(x, z) { return `${x},${z}`; }
@@ -213,14 +214,15 @@ export class World {
       shader.vertexShader = `uniform vec2 uCam;\n${shader.vertexShader}`.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        float facing = dot(normalize(position.xz + vec2(0.0001)), uCam);
-        if (position.y > 0.6) transformed.y = 0.6 + (position.y - 0.6) * mix(1.0, 0.2, smoothstep(0.1, 0.8, facing));`,
+        float facing = ${this.along ? `clamp((position.x - ${this.along[0].toFixed(3)} * sin(position.z * ${this.along[1].toFixed(3)})) / 3.0, -1.0, 1.0) * uCam.x * 1.3` : 'dot(normalize(position.xz + vec2(0.0001)), uCam)'};
+        if (position.y > 0.6) transformed.y = 0.6 + (position.y - 0.6) * mix(1.0, ${this.along ? '0.42' : '0.2'}, smoothstep(0.1, 0.8, facing));`,
       );
     };
   }
 
   sunk(t) {
     if (!t.ring) return false;
+    if (this.along) return (t.x - this.along[0] * Math.sin(t.z * this.along[1])) * this.uCam.value.x > 0.5;
     const r = Math.hypot(t.x, t.z) || 1;
     return (t.x * this.uCam.value.x + t.z * this.uCam.value.y) / r > 0.35;
   }

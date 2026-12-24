@@ -65,6 +65,16 @@ export function clothes(c, t, fine, { main, trim, low, skin, wide, form }) {
     if (form === 'm') chest(skin); else { chest(skin); t.turned([[0.156, 0.5], [0.178, 0.6], [0.171, 0.68]], trim, { size: deep, shade: folds(12, 0.07) }); }
     sash(GOLD, false); t.add(new TorusGeometry(0.175, 0.03, 8, 26), { at: [0, 0.64, 0.005], turn: [1.15, 0.72, 0], size: [wide * 1.05, 1.15, 1], color: trim }); t.limb([0.13 * wide, 0.34, -0.12], [0.12 * wide, 0.76, -0.05], 0.035, 0.03, trim);
     fine.add(new TorusGeometry(0.092, 0.017, 8, 24), { at: [0, 0.765, 0.01], turn: [Math.PI / 2 - 0.2, 0, 0], color: GOLD });
+  } else if (r === 'deity') { // silks and jewels of a bodhisattva
+    skirt(0.05, 0.225, main, GOLD, 9, 0.1);
+    const lower = [[0.225, 0.09], [0.195, 0.28], [0.15, 0.5]]; // stripes in the five colours
+    for (const [y, col] of [[0.14, '#f4ead2'], [0.2, '#3f6fc0'], [0.26, '#e6b13e'], [0.32, '#2f8f63'], [0.38, '#f4ead2']]) t.turned([[radius(lower, y) + 0.004, y - 0.011], [radius(lower, y) + 0.007, y], [radius(lower, y + 0.011) + 0.004, y + 0.011]], col, { size });
+    chest(skin); t.turned([[0.153, 0.5], [0.178, 0.6], [0.17, 0.695]], trim, { size: deep, shade: folds(14, 0.07) });
+    t.turned([[0.156, 0.455], [0.17, 0.475], [0.168, 0.515], [0.155, 0.525]], GOLD, { size });
+    for (let i = -4; i <= 4; i++) { const a = i * 0.38, x = Math.sin(a) * 0.182, z = Math.cos(a) * 0.158; fine.limb([x, 0.46, z], [x * 1.09, 0.385, z * 1.09], 0.007, 0.007, GOLD); fine.ball([x * 1.1, 0.375, z * 1.1], 0.015, ['#c8402f', '#2fa39b', '#3f6fc0'][(i + 6) % 3]); }
+    fine.add(new TorusGeometry(0.088, 0.019, 8, 24), { at: [0, 0.77, 0.01], turn: [Math.PI / 2 - 0.2, 0, 0], color: GOLD });
+    for (let i = -6; i <= 6; i++) { const x = i * 0.0175; fine.ball(on(bust, x, 0.6 + (i * i) * 0.0036, 0.014), 0.0125, i % 3 ? '#fbf6ec' : GOLD); }
+    fine.ball(on(bust, 0, 0.575, 0.016), [0.024, 0.03, 0.014], '#c8402f');
   } else if (r === 'sari') {
     skirt(0.06, 0.245, main, trim, 12, 0.12); chest(trim); t.turned([[0.145, 0.5], [0.156, 0.525], [0.158, 0.55]], skin, { size: deep });
     t.add(new TorusGeometry(0.17, 0.045, 10, 26), { at: [0, 0.63, 0], turn: [1.15, 0.72, 0], size: [wide * 1.03, 1.14, 1], color: main, shade: (v, a) => 0.86 + Math.cos(a * 11) * 0.12 });
@@ -135,8 +145,8 @@ export function clothes(c, t, fine, { main, trim, low, skin, wide, form }) {
 
 /** One arm, hanging from the shoulder. s: 1 for the left, -1 for the right. */
 export function arm(a, s, c, { main, trim, skin }) {
-  const r = c.robe, bare = r === 'yogi' || r === 'thai' || (r === 'monk' && s < 0), top = r === 'monk' ? MAROON : ['apron', 'overalls', 'sari'].includes(r) ? trim : main, slim = ['tunic', 'kurta', 'overalls'].includes(r);
-  if (bare) { a.limb([s * 0.035, -0.22, 0.015], [0, 0, 0], 0.036, 0.045, skin); if (r === 'thai') a.add(new TorusGeometry(0.046, 0.013, 6, 16), { at: [s * 0.01, -0.07, 0.005], turn: [Math.PI / 2, 0, 0], color: GOLD }); } else if (r === 'sari') { a.limb([s * 0.035, -0.22, 0.015], [0, 0, 0], 0.035, 0.042, skin); a.limb([s * 0.014, -0.09, 0.006], [0, 0, 0], 0.056, 0.054, top); for (const y of [-0.17, -0.19]) a.add(new TorusGeometry(0.039, 0.009, 6, 14), { at: [s * 0.03, y, 0.013], turn: [Math.PI / 2, 0, 0], color: GOLD }); } else if (r === 'puffer') { for (const [y, w] of [[-0.02, 0.078], [-0.09, 0.08], [-0.16, 0.074]]) a.ball([-s * y * 0.17, y, 0.01], [w, 0.052, w], top); } else {
+  const r = c.robe, bare = r === 'yogi' || r === 'thai' || r === 'deity' || (r === 'monk' && s < 0), top = r === 'monk' ? MAROON : ['apron', 'overalls', 'sari'].includes(r) ? trim : main, slim = ['tunic', 'kurta', 'overalls'].includes(r);
+  if (bare) { a.limb([s * 0.035, -0.22, 0.015], [0, 0, 0], 0.036, 0.045, skin); if (r === 'deity') for (const [y, R] of [[-0.075, 0.05], [-0.19, 0.041], [-0.21, 0.041]]) a.add(new TorusGeometry(R, 0.011, 6, 16), { at: [s * -y * 0.16, y, 0.008], turn: [Math.PI / 2, 0, 0], color: GOLD }); if (r === 'thai') a.add(new TorusGeometry(0.046, 0.013, 6, 16), { at: [s * 0.01, -0.07, 0.005], turn: [Math.PI / 2, 0, 0], color: GOLD }); } else if (r === 'sari') { a.limb([s * 0.035, -0.22, 0.015], [0, 0, 0], 0.035, 0.042, skin); a.limb([s * 0.014, -0.09, 0.006], [0, 0, 0], 0.056, 0.054, top); for (const y of [-0.17, -0.19]) a.add(new TorusGeometry(0.039, 0.009, 6, 14), { at: [s * 0.03, y, 0.013], turn: [Math.PI / 2, 0, 0], color: GOLD }); } else if (r === 'puffer') { for (const [y, w] of [[-0.02, 0.078], [-0.09, 0.08], [-0.16, 0.074]]) a.ball([-s * y * 0.17, y, 0.01], [w, 0.052, w], top); } else {
     const cuff = r === 'cocoon' ? 0.088 : slim ? 0.05 : r === 'shoulders' ? 0.058 : 0.066;
     a.limb([s * 0.035, -0.2, 0.015], [0, 0, 0], cuff, r === 'cocoon' ? 0.075 : 0.052, top);
     a.limb([s * 0.036, -0.215, 0.016], [s * 0.032, -0.185, 0.014], cuff + 0.004, cuff + 0.003, r === 'overalls' ? top : trim === top ? main : trim);
@@ -148,7 +158,7 @@ export function arm(a, s, c, { main, trim, skin }) {
 
 /** One leg with its shoe. */
 export function leg(l, c, { low, shoe, skin }) {
-  const short = SHORT.includes(c.robe), legs = short ? c.legs : 'fitted', cloth = short ? low : c.robe === 'coat' ? low : '#4a3040', bare = c.robe === 'monk' || c.robe === 'yogi' || c.robe === 'thai';
+  const short = SHORT.includes(c.robe), legs = short ? c.legs : 'fitted', cloth = short ? low : c.robe === 'coat' ? low : '#4a3040', bare = c.robe === 'monk' || c.robe === 'yogi' || c.robe === 'thai' || c.robe === 'deity';
   if (legs === 'shorts') { l.limb([0, -0.19, 0], [0, 0.0, 0], 0.045, 0.055, skin); l.limb([0, -0.07, 0], [0, 0.03, 0], 0.085, 0.078, cloth); } else if (legs === 'skirt' || legs === 'balloon' || bare) l.limb([0, -0.19, 0], [0, 0.02, 0], 0.045, 0.058, skin); else if (legs === 'wide') l.limb([0, -0.185, 0], [0, 0.04, 0], 0.102, 0.075, cloth, { shade: (v, a) => 0.86 + Math.cos(a * 7) * 0.1 }); else l.limb([0, -0.19, 0], [0, 0.02, 0], 0.05, 0.062, cloth);
   const s = c.shoes;
   if (s === 'bare') { l.ball([0, -0.205, 0.025], [0.052, 0.036, 0.085], skin); return; }

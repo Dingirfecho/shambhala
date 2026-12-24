@@ -242,6 +242,53 @@ export const KALAPA_SPOTS = [
   ['leave', -19, 12, { thing: 'arch', enter: 'kingdom' }],
 ];
 
+export const PASS_SPOTS = [
+  ['cairn', 2, 9, { thing: 'flags' }],
+  ['threshold', 0, -17, { thing: 'arch', enter: 'kingdom' }],
+];
+
+// --------------------------------------------------------------------------
+// The pass: a road that climbs between two walls of snow, and the arch where Shambhala begins.
+export function pass() {
+  const w = new World(), SWAY = 2.6, BEND = 0.24, LONG = 24;
+  w.along = [SWAY, BEND];
+  const mid = (z) => SWAY * Math.sin(z * BEND), slope = (z) => 1 + (LONG - z) / 32, rise = (z) => 1 + Math.round((LONG - z) / 8) * 0.25;
+  for (let z = -LONG; z <= LONG; z++) for (let x = -12; x <= 12; x++) {
+    const off = x - mid(z), d = Math.abs(off), edge = 9.6 + hash(x, z, 5) * 0.8 - Math.max(0, Math.abs(z) - 18) * 0.7;
+    if (d > edge) continue;
+    const h = rise(z);
+    if (d < 1.5) w.setTile(x, z, { h, top: 'path', side: 'rock', place: 'threshold', terrain: 'path' });
+    else if (d < 2.6) w.setTile(x, z, { h, top: hash(x, z) > 0.45 ? 'snowRock' : 'snow', side: 'snowRock', place: null, terrain: 'meadow' });
+    else {
+      // two ridges, higher on the way up and broken into peaks
+      const top = (a, b) => {
+        const q = a - mid(b), t = (Math.abs(q) - 2.1) / 7.6;
+        const base = slope(b) - h;
+        if (t <= 0 || t >= 1) return base;
+        const peak = 0.5 + 0.5 * Math.abs(Math.sin(b * 0.36 + (q > 0 ? 1.3 : 0)));
+        return base + 6.6 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.9) * peak * (0.8 + hash(a, b, 6) * 0.38);
+      };
+      mountain(w, x, z, h, top, null);
+    }
+  }
+  const spots = PASS_SPOTS.map(([id, x, z, more]) => {
+    const at = [Math.round(mid(z)) + x, z];
+    w.tile(...at).spot = id;
+    return { id, at, ...more };
+  });
+  for (let z = -LONG + 1; z < LONG; z++) for (const s of [-1, 1]) {
+    const x = Math.round(mid(z) + s * 2.1), t = w.tile(x, z), v = hash(x, z, 4);
+    if (!t || t.c || t.spot || t.terrain !== 'meadow' || spots.some((q) => Math.hypot(q.at[0] - x, q.at[1] - z) < 2.2)) continue;
+    if (v > 0.62) { t.block = true; tree(w, x, t.h, z, 'pine', 0.9 + hash(x, z, 2) * 0.6); }
+    else if (v > 0.5) { t.block = true; w.lathe(x, t.h, z, [[0.4, 0], [0.34, 0.24], [0.16, 0.42], [0, 0.46]], 'snowRock', 6, v * 9); }
+  }
+  for (const z of [-3, -11]) { const x = mid(z), y = rise(z); flags(w, x - 2.4, z, x + 2.4, z, y, 2.5); }
+  for (const s of [-1, 1]) lantern(w, Math.round(mid(-16)) + s * 1.35, rise(-16), -16);
+  for (const s of spots) THINGS[s.thing](w, s.at[0], w.tile(...s.at).h, s.at[1]);
+  w.finish();
+  return { world: w, radius: LONG + 1, lift: 1, scale: 1, start: [Math.round(mid(21)), 21], startFacing: Math.PI, spots, actors: [], meet: [Math.round(mid(3)), 3], crest: [Math.round(mid(-15)), -15] };
+}
+
 // --------------------------------------------------------------------------
 // The kingdom: an eight-petalled lotus inside a ring of snow mountains.
 export function kingdom() {
@@ -260,9 +307,11 @@ export function kingdom() {
 
   const cities = [];
   const rows = [[8.9, [0]], [10.8, [-1.35, 1.35]], [12.9, [-2.7, 0, 2.7]], [15, [-2.6, 0, 2.6]], [17, [-1.4, 1.4]], [18.9, [0]]];
+  // the southern petal keeps its road clear, from the pass to the capital
+  const arrivalRows = [[8.9, [-2]], [10.8, [-2.3, 2.3]], [12.9, [-3.6, -1.8, 2.7]], [15, [-3.6, -1.8, 2.7]], [17, [-1.9, 1.9]], [18.9, [-2]]];
   for (let k = 0; k < 8; k++) {
     const a = (k * TAU) / 8;
-    for (const [s, ls] of rows) for (const l of ls) {
+    for (const [s, ls] of k === 2 ? arrivalRows : rows) for (const l of ls) {
       cities.push({ x: Math.round(s * Math.cos(a) - l * Math.sin(a)), z: Math.round(s * Math.sin(a) + l * Math.cos(a)), k });
     }
   }

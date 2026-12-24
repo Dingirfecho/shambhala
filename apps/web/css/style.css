@@ -82,8 +82,11 @@ svg{width:24px;height:24px;display:block}
 .pin.on{z-index:2}.pin.on span{background:var(--red)}
 .pin.mute span{visibility:hidden;height:0;padding:0;border:0}
 .pin:hover{z-index:3}.pin:hover span{visibility:visible;background:#4a2b45;height:auto;padding:4px 10px 5px;border:1px solid #d9b45a}
+.reading #hint{display:none}
+.me.tara{color:#c9f2cf}
+#tale{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:min(620px,calc(100vw - 40px));margin:0;padding:12px 28px;text-align:center;text-wrap:balance;color:#fff6dc;background:#1b1735d0;border-block:1px solid #d9b45a;font-size:21px;line-height:1.4;pointer-events:none;animation:come .8s}
 .me{position:fixed;left:0;top:0;pointer-events:none;color:#fff6dc;font:700 16px/1.1 var(--head);text-shadow:0 1px 2px #1b1030,0 0 5px #1b1030,0 0 5px #1b1030}
-.dreaming :is(#banner,#menu,#camera,#pins,#info,#guide,#near){display:none!important}
+.dreaming :is(#banner,#menu,#camera,#pins,#info,#guide,#near,#tale){display:none!important}
 
 dialog{margin:auto;width:min(680px,calc(100vw - 24px));max-height:min(80dvh,760px);padding:22px 26px;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#0d0f26a8}
@@ -178,4 +181,4 @@ output{color:var(--soft)}
   #q-text{font-size:21px;padding:14px 16px}
 }
 @media(max-height:520px) and (min-width:701px){#info{padding:10px 14px 4px;max-height:62dvh}#info h2{font-size:20px}#i-face{width:90px;height:90px}body{font-size:16px}#i-talk{margin-top:0}#i-talk button,#i-foot button{font-size:16px;min-height:38px}#guide{font-size:17px}#subtitle{display:none}#stand canvas{height:200px;width:160px}#look{grid-template-columns:160px 1fr}#q-text{font-size:20px;padding:10px 16px;min-height:0}}
-@media(prefers-reduced-motion:reduce){#fade,#q-text{transition:none}#guide{animation:none}}
+@media(prefers-reduced-motion:reduce){#fade,#q-text{transition:none}#guide,#tale{animation:none}}

@@ -19,7 +19,8 @@ let clock = 0, until = 0, quiet = 3, steps = 0, rest = 0, held = 0, facing = nul
 function hush() { if (line) speechSynthesis?.cancel(); line = null; box.hidden = true; }
 /** The line of a set that was said longest ago. With one key, that line, unless it was said lately. */
 function pick(set, key) {
-  if (key !== undefined) { const id = `${set}.${key}`; return !said.has(id) || clock - said.get(id) > 150 ? [set, key] : null; }
+  if (key !== undefined) { const id = `${set}.${key}`; if (!t.guide[set]) return null; return !said.has(id) || clock - said.get(id) > 150 ? [set, key] : null; }
+  if (!t.guide[set]) return null;
   const all = t.guide[set].map((_, i) => i), old = (i) => said.get(`${set}.${i}`) ?? -1;
   return [set, all.sort((a, b) => old(a) - old(b) || a - b)[0]];
 }
@@ -41,6 +42,7 @@ export function writeGuide() {
 $('g-stop').onclick = () => { hush(); quiet = GAP[guide.pace] || 0; };
 
 function zoneOf(map, x, z) {
+  if (map === 'pass') return 'pass';
   if (map === 'kingdom') { const r = Math.hypot(x, z); return r > 18.5 ? 'pass' : r > 9.4 ? 'petals' : 'centre'; }
   if (z > 13) return 'grove';
   if (z < -13) return 'north';
