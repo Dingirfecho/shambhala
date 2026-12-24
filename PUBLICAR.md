@@ -25,7 +25,7 @@ Las dos apps salen de la misma web (`apps/web`) y llevan todo adentro. La versi�
 En GitHub: Actions, **Publicar apps**, Run workflow.
 
 - **iPhone:** llega a TestFlight. Pruébala ahí y después envíala a revisión desde App Store Connect.
-- **Si las Mac de GitHub se demoran:** en tu Mac, con Xcode, `bash scripts/enviar-iphone.sh ~/Downloads/AuthKey_XXXX.p8` compila, firma y sube a TestFlight.
+- **Si las Mac de GitHub se demoran:** en tu Mac, con Xcode, `APPLE_TEAM_ID=XXXXXXXXXX bash scripts/enviar-iphone.sh` compila, firma con la cuenta abierta en Xcode y sube a TestFlight. La Mac tiene que estar desbloqueada.
 - **Android, la primera vez:** desmarca *Subir a Google Play*, descarga `android-aab` al pie de la ejecución y súbelo a mano en Prueba interna. Desde la segunda vez se sube solo.
 
 ## Qué poner en las fichas

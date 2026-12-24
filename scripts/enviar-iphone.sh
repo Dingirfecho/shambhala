@@ -1,23 +1,18 @@
 #!/usr/bin/env bash
 # Compila, firma y sube la app de iPhone a TestFlight desde la Mac, sin usar las Mac de GitHub.
-# Desde la carpeta del repo:  bash scripts/enviar-iphone.sh /ruta/AuthKey_XXXXXXXXXX.p8 [número de build]
-# Necesita Xcode y Node 24. Usa un número de build mayor en cada envío (por defecto, la fecha y la hora).
+# Desde la carpeta del repo:  APPLE_TEAM_ID=XXXXXXXXXX bash scripts/enviar-iphone.sh [número de build]
+# Firma con la cuenta de Apple abierta en Xcode (Settings, Accounts): la clave de la API con rol App Manager no puede firmar para la tienda.
+# Necesita Xcode y Node 24, y la Mac desbloqueada. Usa un número de build mayor en cada envío (por defecto, la fecha y la hora).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-P8="${1:-}"
-[ -f "$P8" ] || { echo "Uso: bash scripts/enviar-iphone.sh /ruta/AuthKey_XXXX.p8 [build]"; exit 1; }
-P8="$(cd "$(dirname "$P8")" && pwd)/$(basename "$P8")"
-BUILD="${2:-$(date -u +%Y%m%d%H%M)}"
-KEY_ID="${APPLE_KEY_ID:-$(basename "$P8" | sed -n 's/^AuthKey_\([A-Z0-9]*\)\.p8$/\1/p')}"
-[ -n "$KEY_ID" ] || read -rp "Key ID: " KEY_ID
-ISSUER_ID="${APPLE_ISSUER_ID:-}"; [ -n "$ISSUER_ID" ] || read -rp "Issuer ID: " ISSUER_ID
+BUILD="${1:-$(date -u +%Y%m%d%H%M)}"
 TEAM_ID="${APPLE_TEAM_ID:-}"; [ -n "$TEAM_ID" ] || read -rp "Team ID: " TEAM_ID
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 24 ] || { echo "Hace falta Node 24 o más nuevo."; exit 1; }
 
 (cd apps/app && npm ci && npm run build && npx cap sync ios)
 VERSION=$(node -p "require('./apps/app/package.json').version")
 OUT=$(mktemp -d)
-AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$P8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+AUTH=(-allowProvisioningUpdates)
 
 xcodebuild archive -project apps/ios/App/App.xcodeproj -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$OUT/App.xcarchive" "${AUTH[@]}" \
