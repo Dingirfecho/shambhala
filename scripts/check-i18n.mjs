@@ -1,7 +1,9 @@
 // Checks that every language has exactly the same keys as English. Run: node scripts/check-i18n.mjs
 const langs = ['es', 'pt', 'fr', 'el', 'hi'];
 const read = async (l) => (await import(`../apps/web/js/i18n/${l}.js`)).default;
-const paths = (o, p = '') => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => paths(v, `${p}.${k}`)) : [p]);
+// A being has one name or three (feminine, masculine, non-binary), depending on the language.
+const name = /^\.beings\.\w+\.0$/;
+const paths = (o, p = '') => (o && typeof o === 'object' && !name.test(p) ? Object.entries(o).flatMap(([k, v]) => paths(v, `${p}.${k}`)) : [p]);
 const ref = new Set(paths(await read('en')));
 let bad = 0;
 for (const l of langs) {

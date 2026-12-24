@@ -3,8 +3,10 @@ import { LANGS, t } from './i18n.js';
 import { $, button, el, store } from './dom.js';
 import { KALAPA_SPOTS, KINGDOM_SPOTS } from './maps.js';
 import { DHARMA_KINGS, KALKI_KINGS } from './kings.js';
-import { BEADS, BEARDS, CLOTHS, HAIRS, HAIR_STYLES, HATS, randomLook, ROBES, SKINS, STONES } from './people.js';
-import { preview } from './studio.js';
+import { BACKS, BEADS, BEARDS, CLOTHS, COUTURE, EYES, FACES, FORMS, HAIRS, HAIR_STYLES, HATS, LEGS, NECKS, PATTERNS, randomLook, ROBES, SHOES, SHORT, SKINS, STONES } from './people.js';
+import { BEINGS, GROUPS, startOf } from './beings.js';
+import { portrait, preview } from './studio.js';
+import { guide, PACES, setGuide } from './guide.js';
 import { keep, minutes, practice, settings, TEACHING, voiceFor } from './practice.js';
 import { muted } from './audio.js';
 
@@ -53,10 +55,30 @@ function choose(legend, options, value, change) {
 const named = (keys, names) => keys.map((k, i) => [k, names[i]]);
 const colours = (hex, label) => hex.map((c, i) => [i, `${label} ${i + 1}`, c]);
 
+let drawing = 0; // only the pictures of the open tab are drawn, one in each frame
+/** Like choose, with a picture of the character on every option. lookOf(value) is what to draw. */
+function gallery(legend, options, value, change, lookOf, full) {
+  const f = choose(legend, options, value, change), mine = drawing, todo = [];
+  f.classList.add('gallery');
+  [...f.querySelectorAll('label')].forEach((l, i) => {
+    const c = el('canvas');
+    c.width = 132; c.height = full ? 176 : 132;
+    c.setAttribute('aria-hidden', 'true');
+    l.querySelector('span').prepend(c);
+    todo.push([c, options[i][0]]);
+  });
+  const next = () => { const job = mine === drawing && panel.open && todo.shift(); if (!job) return; portrait(job[0], lookOf(job[1]), full); requestAnimationFrame(next); };
+  f.start = next;
+  return f;
+}
+
+const TABS = ['being', 'body', 'clothes', 'extras'];
 export function showCreator(game, focus, first) {
-  const c = t.look, look = { ...game.look }, box = el('div'), stand = el('div'), canvas = el('canvas'), form = el('div');
+  const c = t.look, look = { ...game.look }, box = el('div'), stand = el('div'), canvas = el('canvas'), side = el('div'), form = el('div'), tabs = el('div', '', 'tabs');
+  let tab = focus ? 'extras' : 'being';
   box.id = 'look';
   stand.id = 'stand';
+  form.id = 'look-form';
   const d = Math.min(devicePixelRatio || 1, 2);
   canvas.width = 230 * d;
   canvas.height = 300 * d;
@@ -66,37 +88,65 @@ export function showCreator(game, focus, first) {
   canvas.onpointerdown = (e) => { drag = e.clientX; canvas.setPointerCapture(e.pointerId); };
   canvas.onpointermove = (e) => { if (drag !== null) { stage.turn((e.clientX - drag) * 0.012); drag = e.clientX; } };
   canvas.onpointerup = canvas.onpointercancel = () => { drag = null; };
+
+  const about = el('p', '', 'note');
+  const nameOf = (id) => { const [n] = t.beings[id]; return Array.isArray(n) ? n[FORMS.indexOf(look.form)] : n; };
   const set = (k) => (v) => { look[k] = v; stage.set(look); };
-  const fill = () => {
-    const name = el('div', '', 'field'), l = el('label', c.name), i = el('input');
-    i.type = 'text'; i.maxLength = 24; i.value = look.name; i.id = 'look-name'; i.autocomplete = 'off';
-    l.htmlFor = i.id;
-    i.oninput = () => { look.name = i.value.trim(); };
-    name.append(l, i);
-    const fields = {
-      build: choose(c.build, c.builds.map((n, k) => [k, n]), look.build, set('build')),
-      skin: choose(c.skin, colours(SKINS, c.skin), look.skin, set('skin')),
-      hair: choose(c.hair, named(HAIR_STYLES, c.hairs), look.hair, set('hair')),
-      hairColor: choose(c.hairColor, colours(HAIRS, c.hairColor), look.hairColor, set('hairColor')),
-      beard: choose(c.beard, named(BEARDS, c.beards), look.beard, set('beard')),
-      robe: choose(c.robe, named(ROBES, c.robes), look.robe, set('robe')),
-      color: choose(c.color, colours(CLOTHS, c.color), look.color, set('color')),
-      trim: choose(c.trim, colours(CLOTHS, c.trim), look.trim, set('trim')),
-      hat: choose(c.hat, named(HATS, c.hats), look.hat, set('hat')),
-      stone: choose(c.stone, colours(STONES, c.stone), look.stone, set('stone')),
-      beads: choose(c.beads, colours(BEADS, c.beads), look.beads, set('beads')),
-    };
-    const order = Object.keys(fields).sort((a, b) => (b === focus) - (a === focus));
-    form.replaceChildren(...(focus ? [] : [name]), ...order.map((k) => fields[k]), ...(focus ? [name] : []));
+  const become = (being, version) => { Object.assign(look, startOf(being, version)); if (BEINGS[being].parts) look.hat = 'none'; stage.set(look); about.textContent = t.beings[being][1]; };
+  const pick = (k, names, values, title = c[k]) => choose(title, named(values, names), look[k], set(k));
+  const tint = (k, hex, title = c[k]) => choose(title, colours(hex, title), look[k], set(k));
+  const show3 = (k, names, values, title, full) => gallery(title, named(values, names), look[k], set(k), (v) => ({ ...look, [k]: v }), full);
+
+  const pages = {
+    being: () => {
+      const name = el('div', '', 'field'), l = el('label', c.name), i = el('input');
+      Object.assign(i, { type: 'text', maxLength: 24, value: look.name, id: 'look-name', autocomplete: 'off' });
+      l.htmlFor = i.id;
+      i.oninput = () => { look.name = i.value.trim(); };
+      name.append(l, i);
+      about.textContent = t.beings[look.being][1];
+      const beings = GROUPS.map((g, k) => {
+        const ids = Object.keys(BEINGS).filter((id) => BEINGS[id].group === g);
+        const f = gallery(t.kinds[k], ids.map((id) => [id, nameOf(id)]), look.being, (id) => become(id, look.form), (id) => ({ ...look, ...startOf(id, look.form), hat: 'none' }));
+        f.querySelectorAll('input').forEach((x) => { x.name = 'being'; }); // one choice across the four groups
+        return f;
+      });
+      return [name, choose(c.form, named(FORMS, c.forms), look.form, (v) => { become(look.being, v); fill(); }), about, ...beings];
+    },
+    body: () => [
+      choose(c.build, c.builds.map((n, k) => [k, n]), look.build, set('build')), choose(c.tall, c.talls.map((n, k) => [k, n]), look.tall, set('tall')),
+      tint('skin', SKINS), tint('eyes', EYES), show3('hair', c.hairs, HAIR_STYLES, c.hair), tint('hairColor', HAIRS), pick('beard', c.beards, BEARDS),
+    ],
+    clothes: () => {
+      const legs = [pick('legs', c.legsList, LEGS), tint('low', CLOTHS)];
+      const both = [show3('robe', c.robes, ROBES, c.robe, true), show3('robe', c.coutures, COUTURE, c.couture, true)];
+      for (const f of both) { f.querySelectorAll('input').forEach((x) => { x.name = 'robe'; }); f.addEventListener('change', () => { for (const q of legs) q.hidden = !SHORT.includes(look.robe); }); }
+      for (const q of legs) q.hidden = !SHORT.includes(look.robe);
+      return [both[0], both[1], tint('color', CLOTHS), tint('trim', CLOTHS), pick('pattern', c.patterns, PATTERNS), ...legs, pick('shoes', c.shoesList, SHOES), tint('shoe', CLOTHS)];
+    },
+    extras: () => {
+      const all = {
+        hat: show3('hat', c.hats, HATS, c.hat), face: show3('face', c.faces, FACES, c.face), neck: pick('neck', c.necks, NECKS), back: pick('back', c.backs, BACKS), stone: tint('stone', STONES), beads: tint('beads', BEADS),
+      };
+      return Object.keys(all).sort((a, b) => (b === focus) - (a === focus)).map((k) => all[k]);
+    },
   };
-  const side = el('div'), done = button(first ? c.start : c.save, () => panel.close(), 'act main');
-  side.style.cssText = 'display:grid;gap:8px;align-content:start';
-  side.append(button(c.random, () => { Object.assign(look, randomLook()); stage.set(look); fill(); }, 'act'), done);
+  const fill = () => {
+    drawing++;
+    const fields = pages[tab]();
+    form.replaceChildren(...fields);
+    fields.reduce((wait, f) => { if (f.start) setTimeout(f.start, wait); return wait + (f.start ? 60 : 0); }, 0);
+    tabs.replaceChildren(...TABS.map((k, i) => { const b = button(c.tabs[i], () => { tab = k; fill(); panel.scrollTop = 0; tabs.children[i].focus(); }); b.setAttribute('aria-pressed', String(k === tab)); return b; }));
+  };
+  side.className = 'side';
+  side.append(button(c.random, () => { Object.assign(look, randomLook()); stage.set(look); fill(); }, 'act'), button(first ? c.start : c.save, () => panel.close(), 'act main'));
   stand.append(canvas, side);
-  fill();
-  box.append(stand, form);
-  onClose = () => { stage.stop(); game.dress(look); store.set('met', '1'); if (first) hint(t.ui.hint); };
+  const right = el('div');
+  right.append(tabs, form);
+  box.append(stand, right);
+  onClose = () => { drawing++; stage.stop(); game.dress(look); store.set('met', '1'); if (first) hint(t.ui.hint); };
   show(first ? c.first : c.title, ...(first ? [el('p', c.intro)] : []), box);
+  fill();
 }
 
 /** A short line that goes away by itself. */
@@ -185,11 +235,18 @@ export function showPlaces(game) {
   show(t.ui.places, ...body);
 }
 
+function guideChoices() {
+  const g = t.guide, can = !!voiceFor(t.code), voice = el('label', '', 'check'), box = el('input');
+  Object.assign(box, { type: 'checkbox', checked: guide.voice && can, disabled: !can });
+  box.onchange = () => setGuide({ voice: box.checked });
+  voice.append(box, el('span', can ? g.voice : t.prac.noVoice));
+  return [el('h3', g.title), el('p', g.about, 'note'), choose(g.pace, named(PACES, g.paces), guide.pace, (pace) => setGuide({ pace })), voice];
+}
 export function showMore(game) {
   show(t.ui.more, list([
     { text: t.ui.kings, go: showKings }, { text: t.ui.about, go: showAbout }, { text: t.ui.language, go: () => showLanguages(game) },
     { text: muted() ? t.ui.soundOn : t.ui.soundOff, go: game.toggleSound },
-  ]));
+  ]), ...guideChoices());
 }
 export function showLanguages(game) { show(t.ui.language, list(LANGS.map((l) => ({ text: l.label, lang: l.code, current: l.code === t.code, go: () => game.setLang(l.code) })))); }
 

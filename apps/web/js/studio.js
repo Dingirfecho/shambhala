@@ -18,7 +18,7 @@ function draw(target, figure, near) {
   gl.setPixelRatio(1);
   gl.setSize(w, h, false);
   camera.aspect = w / h;
-  if (near) { camera.position.set(0, 1.08, 1.95); camera.lookAt(0, 1.0, 0); } else { camera.position.set(0, 1.05, 3.95); camera.lookAt(0, 0.68, 0); }
+  if (near) { camera.position.set(0, 1.08, 1.95); camera.lookAt(0, 1.0, 0); } else { camera.position.set(0, 1.15, 4.6); camera.lookAt(0, 0.79, 0); }
   camera.updateProjectionMatrix();
   scene.add(figure);
   gl.render(scene, camera);
@@ -27,13 +27,15 @@ function draw(target, figure, near) {
   g.drawImage(gl.domElement, 0, 0);
 }
 
-/** Head and shoulders, once. */
-export function portrait(target, cfg) {
+/** A single picture: head and shoulders, or the full figure. */
+export function portrait(target, cfg, full) {
   stage();
   const p = person({ ...cfg, spear: false, holds: null });
+  p.userData.body.scale.setScalar(1);
   animate(p, 'idle', 0);
   p.rotation.y = -0.3;
-  draw(target, p, true);
+  draw(target, p, !full);
+  p.traverse((o) => o.geometry?.dispose());
 }
 
 /** Full figure, turning slowly. Returns { set, turn, stop }. */

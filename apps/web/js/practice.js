@@ -67,7 +67,7 @@ export function voiceFor(code) {
   return mine.find((v) => /natural|premium|enhanced|google/i.test(v.name)) || mine[0] || null;
 }
 synth?.getVoices();
-function speak(text) {
+export function speak(text) {
   return new Promise((done) => {
     const voice = voiceFor(t.code);
     if (!voice) return done();

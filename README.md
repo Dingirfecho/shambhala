@@ -20,12 +20,16 @@ Todo está en `apps/web/`:
 - `js/world.js`: convierte los mapas en geometría 3D y resuelve qué se tocó.
 - `js/textures.js`: texturas y nubes. Se dibujan por código, no hay imágenes.
 - `js/people.js` y `js/studio.js`: personas y animales, retratos y vista previa del personaje.
+- `js/beings.js`: los 27 seres, en versión femenina, masculina y no binaria, y las partes de cada uno.
+- `js/wardrobe.js`: la ropa, el calzado y lo que se lleva en el cuello y la espalda.
+- `js/clay.js`: arma cada figura con formas simples.
+- `js/guide.js`: la guía que va contando cómo imaginar Shambhala al caminar y girar.
 - `js/walk.js`: busca el camino entre casillas.
 - `js/practice.js`: la práctica guiada, sus etapas y sus tiempos.
 - `js/audio.js`: la música y los sonidos, sintetizados con muestras de 4 bits.
 - `js/windows.js`: personaje, práctica, lugares, cuaderno de sueños y demás ventanas.
 - `js/main.js`: cámara, luz, caminata y controles.
-- `js/i18n/`: los textos en inglés, español, portugués, francés, griego e hindi.
+- `js/i18n/`: los textos en inglés, español, portugués, francés, griego e hindi. Las conversaciones están en `talk` y `asks`, y la guía en `guide`.
 - `js/kings.js`: los treinta y dos reyes.
 - `vendor/three.min.js`: three.js, solo las partes que se usan (licencia MIT).
 - `fonts/`: Alegreya y Tiro Devanagari Hindi (licencia OFL).

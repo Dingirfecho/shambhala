@@ -14,6 +14,7 @@
 <canvas id="sky" aria-hidden="true"></canvas>
 <canvas id="map" tabindex="0"></canvas>
 <div id="pins"></div>
+<button id="near" hidden></button>
 <div id="fade"></div>
 
 <header class="win" id="banner">
@@ -42,8 +43,11 @@
 <section class="win" id="info" hidden aria-live="polite">
   <canvas id="i-face" width="256" height="256" aria-hidden="true"></canvas>
   <div id="i-words"><h2 id="i-name"></h2><p id="i-text"></p></div>
+  <div id="i-talk" hidden></div>
   <div id="i-foot"><button id="i-act"></button><button id="i-close"></button></div>
 </section>
+
+<section id="guide" aria-live="polite" hidden><p id="g-text"></p><button id="g-stop"></button></section>
 
 <section id="practice" tabindex="-1" hidden>
   <canvas id="q-view" aria-hidden="true"></canvas>
