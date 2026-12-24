@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Shambhala</string>
+    <string name="title_activity_main">Dreaming of Shambhala</string>
+    <string name="package_name">com.vajrakula.shambhala</string>
+    <string name="custom_url_scheme">com.vajrakula.shambhala</string>
+</resources>

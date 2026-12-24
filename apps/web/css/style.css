@@ -81,7 +81,7 @@ svg{width:24px;height:24px;display:block}
 .pin.seen i::before{background:#cfc6d6}
 .pin.on{z-index:2}.pin.on span{background:var(--red)}
 .pin.mute span{visibility:hidden;height:0;padding:0;border:0}
-.pin:hover{z-index:3}.pin:hover span{visibility:visible;background:#4a2b45;height:auto;padding:4px 10px 5px;border:1px solid #d9b45a}
+.pin:hover{z-index:3}.pin:hover span{visibility:inherit;background:#4a2b45;height:auto;padding:4px 10px 5px;border:1px solid #d9b45a}
 .reading #hint{display:none}
 .me.tara{color:#c9f2cf}
 #tale{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:min(620px,calc(100vw - 40px));margin:0;padding:12px 28px;text-align:center;text-wrap:balance;color:#fff6dc;background:#1b1735d0;border-block:1px solid #d9b45a;font-size:21px;line-height:1.4;pointer-events:none;animation:come .8s}

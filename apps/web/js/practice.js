@@ -63,14 +63,17 @@ export const minutes = (s) => Math.round(script(s).reduce((sum, [, secs]) => sum
 // --- voice --------------------------------------------------------------------
 const synth = window.speechSynthesis;
 export function voiceFor(code) {
+  if (self.NATIVE?.speak) return self.NATIVE.voices.has(code) ? { native: true } : null; // Android's web view has no voice of its own
   const all = synth?.getVoices() || [], mine = all.filter((v) => v.lang.toLowerCase().startsWith(code));
   return mine.find((v) => /natural|premium|enhanced|google/i.test(v.name)) || mine[0] || null;
 }
+export function hushVoice() { self.NATIVE?.hush?.(); synth?.cancel(); }
 synth?.getVoices();
 export function speak(text) {
   return new Promise((done) => {
     const voice = voiceFor(t.code);
     if (!voice) return done();
+    if (voice.native) { self.NATIVE.speak(text, t.code).then(done, done); return; }
     const u = new SpeechSynthesisUtterance(text);
     Object.assign(u, { voice, lang: voice.lang, rate: 0.82, pitch: 0.9, volume: 0.9 });
     u.onend = u.onerror = done;
@@ -149,6 +152,7 @@ export async function practice(game, opts, after) {
   const set = { ...settings(), ...opts }, steps = script(set), short = set.mode === 'three', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let stop = false, paused = false, skip = false, lock = null, step = steps[0], age = 0, on = true;
   const box = $('practice'), view = $('q-view'), g = view.getContext('2d'), text = $('q-text');
+  self.NATIVE?.awake(true);
   const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not allowed */ } };
   const shown = () => { if (!document.hidden) awake(); };
   document.addEventListener('visibilitychange', shown);
@@ -158,7 +162,7 @@ export async function practice(game, opts, after) {
     $('q-pause').innerHTML = `${icon(paused ? 'play' : 'pause')}<span></span>`; $('q-pause').lastChild.textContent = paused ? t.prac.resume : t.prac.pause;
     $('q-skip').innerHTML = `${icon('skip')}<span></span>`; $('q-skip').lastChild.textContent = t.prac.skip;
   };
-  const pause = () => { paused = !paused; if (paused) synth?.pause(); else synth?.resume(); label(); };
+  const pause = () => { paused = !paused; if (paused) { self.NATIVE?.hush?.(); synth?.pause(); } else synth?.resume(); label(); };
   const key = (e) => { if (e.key === 'Escape') stop = true; if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); pause(); } };
   $('q-exit').onclick = () => { stop = true; };
   $('q-pause').onclick = pause;
@@ -206,14 +210,15 @@ export async function practice(game, opts, after) {
     await wait(secs);
     // never cut a sentence short
     if (spoken && !stop && !skip) await Promise.race([spoken, wait(20)]);
-    if (skip || stop) synth?.cancel();
+    if (skip || stop) hushVoice();
     if (secs > 9 && Date.now() - began > 9000) text.classList.add('off');
   }
   on = false;
-  synth?.cancel();
+  hushVoice();
   removeEventListener('keydown', key);
   document.removeEventListener('visibilitychange', shown);
   lock?.release?.().catch(() => {});
+  self.NATIVE?.awake(false);
   await game.dream(null);
   box.hidden = true;
   audio.level(1, 2);

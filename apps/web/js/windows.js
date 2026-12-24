@@ -283,5 +283,8 @@ export function showAbout() {
     ['Study Buddhism: Shambhala, Myths and Reality', 'https://studybuddhism.com/en/advanced-studies/history-culture/shambhala/shambhala-myths-and-reality'],
     ['Wikipedia: Kalapa', 'https://en.wikipedia.org/wiki/Kalapa'],
   ]) { const li = el('li'), a = el('a', text); a.href = url; li.append(a); src.append(li); }
-  show(t.about.title, ...t.about.text.map((x) => el('p', x)), el('h3', t.about.controlsTitle), el('p', t.about.controls), el('h3', t.about.source), src);
+  const privacy = el('p'), link = el('a', t.about.privacy);
+  link.href = self.NATIVE ? 'https://shambhala.vajrakula.com/apps/web/privacy.html' : 'privacy.html'; // the app opens it in the browser
+  privacy.append(link);
+  show(t.about.title, ...t.about.text.map((x) => el('p', x)), el('h3', t.about.controlsTitle), el('p', t.about.controls), el('h3', t.about.source), src, privacy);
 }

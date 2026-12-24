@@ -22,6 +22,7 @@ export class World {
     this.waters = [];
     this.materials = [];
     this.uCam = { value: new Vector2(0, 1) }; // direction towards the camera, on the ground
+    this.uFlat = { value: 0 }; // 1 sinks every mountain, whichever way the map is turned
     this.ring = false;
     this.along = null; // [sway, bend]: the mountains follow a road, x = sway * sin(z * bend), instead of a circle
   }
@@ -211,11 +212,12 @@ export class World {
   lowerTowardsCamera(material) {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uCam = this.uCam;
-      shader.vertexShader = `uniform vec2 uCam;\n${shader.vertexShader}`.replace(
+      shader.uniforms.uFlat = this.uFlat;
+      shader.vertexShader = `uniform vec2 uCam;\nuniform float uFlat;\n${shader.vertexShader}`.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         float facing = ${this.along ? `clamp((position.x - ${this.along[0].toFixed(3)} * sin(position.z * ${this.along[1].toFixed(3)})) / 3.0, -1.0, 1.0) * uCam.x * 1.3` : 'dot(normalize(position.xz + vec2(0.0001)), uCam)'};
-        if (position.y > 0.6) transformed.y = 0.6 + (position.y - 0.6) * mix(1.0, ${this.along ? '0.42' : '0.2'}, smoothstep(0.1, 0.8, facing));`,
+        if (position.y > 0.6) transformed.y = 0.6 + (position.y - 0.6) * mix(1.0, ${this.along ? '0.42' : '0.2'}, max(uFlat, smoothstep(0.1, 0.8, facing)));`,
       );
     };
   }

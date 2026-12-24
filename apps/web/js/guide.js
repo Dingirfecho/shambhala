@@ -1,7 +1,7 @@
 // The quiet voice that tells the walker how to imagine Shambhala, one short line at a time.
 import { t } from './i18n.js';
 import { $, icon, store } from './dom.js';
-import { speak, voiceFor } from './practice.js';
+import { hushVoice, speak, voiceFor } from './practice.js';
 
 export const PACES = ['off', 'some', 'often'];
 const GAP = { some: 13, often: 5 }; // seconds of silence between lines
@@ -16,7 +16,7 @@ const box = $('guide');
 const said = new Map(); // line -> when it was last said
 let clock = 0, until = 0, quiet = 3, steps = 0, rest = 0, held = 0, facing = null, turn = null, zone = null, night = null, wish = null, line = null;
 
-function hush() { if (line) speechSynthesis?.cancel(); line = null; box.hidden = true; }
+function hush() { if (line) hushVoice(); line = null; box.hidden = true; }
 /** The line of a set that was said longest ago. With one key, that line, unless it was said lately. */
 function pick(set, key) {
   if (key !== undefined) { const id = `${set}.${key}`; if (!t.guide[set]) return null; return !said.has(id) || clock - said.get(id) > 150 ? [set, key] : null; }

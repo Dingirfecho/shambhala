@@ -74,7 +74,7 @@ export default {
     gift: 'Escolher o seu', dance: 'Dançar', sit: 'Sentar', ferry: 'Cruzar para o outro lago',
   },
   look: {
-    kept: "Seu personagem e o nome dele ficam guardados neste navegador. Nada é enviado a lugar nenhum.",
+    kept: "Seu personagem e o nome dele ficam guardados neste dispositivo. Nada é enviado a lugar nenhum.",
     notKept: "Este navegador não permite guardar dados, então seu personagem vai durar só até você fechar a página.",
     first: 'Quem vai viajar a Shambhala?', intro: 'Crie a figura que vai caminhar por Shambhala e sonhar lá.', title: 'Seu personagem', start: 'Começar a viagem', save: 'Pronto', random: 'Ao acaso',
     tabs: ['Ser', 'Corpo', 'Roupa', 'Acessórios'], name: 'Nome', form: 'Versão', forms: ['Feminina', 'Masculina', 'Não binária'],
@@ -141,7 +141,7 @@ export default {
     now: 'O rei atual segundo esta cronologia',
   },
   about: {
-    title: 'Sobre este mundo', source: 'Fontes',
+    title: 'Sobre este mundo', source: 'Fontes', privacy: 'Política de privacidade',
     text: [
       'Este é um lugar para aprender a sonhar com Shambhala: caminhe por ele, converse com sua gente e use a prática guiada quando quiser.',
       'Este mapa desenha Shambhala como a tradição do Kalachakra a descreve. Muitos mestres a explicam como uma terra pura no reino humano, à qual não se chega apenas viajando.',
@@ -288,7 +288,7 @@ export default {
   arrival: {
     name: "Tara Verde",
     walk: ["Faz dias que você caminha para o norte, com neve dos dois lados.", "O ar é rarefeito e cheira a zimbro. Seus passos são o único som.", "Mais adiante, entre as bandeiras, alguém espera."],
-    again: "{name}, seu personagem continua aqui, guardado neste navegador.",
+    again: "{name}, seu personagem continua aqui, guardado neste dispositivo.",
     gone: "Tara virá quando você a chamar pelo menu Mais.",
     call: "Chamar Tara",
     own: "Ir por conta própria",

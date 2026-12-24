@@ -235,6 +235,9 @@ class Band {
 let ctx = null, band = null, music = null, effects = null, want = 'kingdom', quiet = store.get('mute') === '1';
 const VOLUME = 1.15;
 
+// In the apps, the music rests while the person is somewhere else, unless a practice is going on.
+addEventListener('away', ({ detail }) => { if (!ctx) return; if (!detail) ctx.resume(); else if (document.getElementById('practice').hidden) ctx.suspend(); });
+
 /** Browsers only allow sound after a touch or a key. */
 export function wake() {
   if (!ctx) {

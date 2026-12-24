@@ -1,6 +1,6 @@
 # Shambhala
 
-Un mundo isométrico para aprender a soñar con Shambhala. Se crea un personaje, que queda guardado en el navegador. Tara Verde lo recibe en un paso entre montañas nevadas y lo guía hasta Kalapa. Después se camina por el reino y por su capital, Kalapa, se habla con su gente y se hace una práctica guiada de sueño. Por ahora es una página web.
+Un mundo isométrico para aprender a soñar con Shambhala. Se crea un personaje, que queda guardado en el navegador. Tara Verde lo recibe en un paso entre montañas nevadas y lo guía hasta Kalapa. Después se camina por el reino y por su capital, Kalapa, se habla con su gente y se hace una práctica guiada de sueño. Es una página web, y las apps de iPhone y Android llevan esa misma página adentro.
 
 ## Verlo
 
@@ -36,6 +36,13 @@ Todo está en `apps/web/`:
 - `fonts/`: Alegreya y Tiro Devanagari Hindi (licencia OFL).
 
 Después de tocar un texto, `node scripts/check-i18n.mjs` avisa si falta algo en algún idioma.
+
+## Las apps
+
+- `apps/app`: arma la app con Capacitor. `build-www.mjs` copia la web, `native.js` le da voz, pantalla encendida y guardado en el teléfono, y `make-assets.cjs` dibuja el ícono y la pantalla de inicio.
+- `apps/ios` y `apps/android`: los proyectos de cada tienda.
+- `store/`: textos, capturas e imágenes de las fichas.
+- [PUBLICAR.md](PUBLICAR.md): los pasos para publicar.
 
 ## Fuentes
 

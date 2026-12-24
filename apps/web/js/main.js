@@ -621,6 +621,7 @@ game.dream = async (scene_) => {
   await curtain(async () => {
     if (scene_ && state.id !== 'kalapa') await open('kalapa', { quiet: true });
     state.dream = scene_;
+    state.map.world.uFlat.value = scene_ === 'bed' ? 1 : 0; // the bed is beside the mountains
     document.body.classList.toggle('dreaming', !!scene_);
     body(scene_ === 'bed' ? { ...game.look, hat: 'mask' } : game.look, scene_ !== 'bed');
     hero.blob.visible = scene_ !== 'bed';
@@ -785,6 +786,11 @@ addEventListener('keydown', (e) => {
   }[k];
   if (go) { e.preventDefault(); go(); }
 });
+/** The back button of a phone: closes what is on top. False when there is nothing to close. */
+self.goBack = () => {
+  if (state.dream) $('q-exit').click(); else if ($('panel').open) $('panel').close(); else if (state.spot) closeSpot(); else return false;
+  return true;
+};
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => audio.wake(), { capture: true });

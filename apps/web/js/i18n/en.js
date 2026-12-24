@@ -75,7 +75,7 @@ export default {
     gift: 'Choose yours', dance: 'Dance', sit: 'Sit down', ferry: 'Cross to the other lake',
   },
   look: {
-    kept: "Your character and its name are kept in this browser. They are not sent anywhere.",
+    kept: "Your character and its name are kept on this device. They are not sent anywhere.",
     notKept: "This browser does not allow saving, so your character will last only until you close the page.",
     first: 'Who will travel to Shambhala?', intro: 'Create the figure who will walk through Shambhala and dream there.', title: 'Your character', start: 'Begin the journey', save: 'Done', random: 'Random',
     tabs: ['Being', 'Body', 'Clothes', 'Extras'], name: 'Name', form: 'Version', forms: ['Feminine', 'Masculine', 'Non-binary'],
@@ -145,7 +145,7 @@ export default {
     now: 'The present king in this chronology',
   },
   about: {
-    title: 'About this world', source: 'Sources',
+    title: 'About this world', source: 'Sources', privacy: 'Privacy policy',
     text: [
       'This is a place to learn to dream of Shambhala: walk through it, talk with its people, and use the guided practice when you are ready.',
       'This map draws Shambhala as the Kalachakra tradition describes it. Many teachers explain it as a pure land in the human realm, which cannot be reached by travel alone.',
@@ -292,7 +292,7 @@ export default {
   arrival: {
     name: "Green Tara",
     walk: ["You have been walking north for days, with snow on both sides.", "The air is thin and smells of juniper. Your steps are the only sound.", "Further on, among the flags, someone is waiting."],
-    again: "{name}, your character is still here, kept in this browser.",
+    again: "{name}, your character is still here, kept on this device.",
     gone: "Tara will come when you call her from the More menu.",
     call: "Call Tara",
     own: "Go on my own",
