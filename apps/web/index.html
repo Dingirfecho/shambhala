@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shambhala</title>
+<meta name="claude:search" content="An isometric pixel art map of the Buddhist kingdom of Shambhala and its capital, Kalapa, in the style of 32-bit tactics games. Rotate the map, zoom in and tap places to read about them. Available in six languages.">
+<meta name="description" content="An isometric pixel art map of the kingdom of Shambhala and its capital, Kalapa.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1f45">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="map" tabindex="0"></canvas>
+<div id="pins"></div>
+<div id="fade"></div>
+
+<header class="win" id="banner">
+  <h1 id="title">Shambhala</h1>
+  <p id="subtitle"></p>
+</header>
+
+<nav id="menu">
+  <button class="win" id="b-back" hidden></button>
+  <button class="win" id="b-places"></button>
+  <button class="win" id="b-kings"></button>
+  <button class="win" id="b-about"></button>
+  <button class="win" id="b-lang" lang="en"></button>
+</nav>
+
+<div id="camera">
+  <button class="win" id="c-left"></button>
+  <div class="win" id="compass" aria-hidden="true"><svg viewBox="-20 -20 40 40"><g id="needle"><path d="M0-13 5 0H-5Z" fill="#c8413a"/><path d="M0 13 5 0H-5Z" fill="#8f8a9c"/></g><text id="north" x="0" y="0" text-anchor="middle" dominant-baseline="central"></text></svg></div>
+  <button class="win" id="c-right"></button>
+  <button class="win" id="c-in"></button>
+  <button class="win" id="c-out"></button>
+  <button class="win" id="c-tilt"></button>
+  <button class="win" id="c-night"></button>
+</div>
+
+<div class="win" id="ground" aria-live="off"><b id="g-name"></b><span id="g-height"></span></div>
+
+<section class="win" id="info" hidden aria-live="polite">
+  <h2 id="i-name"></h2>
+  <p id="i-text"></p>
+  <div id="i-foot">
+    <button id="i-prev"></button><span id="i-count"></span><button id="i-next"></button>
+    <button id="i-enter" hidden></button>
+    <button id="i-close"></button>
+  </div>
+</section>
+
+<dialog class="win" id="panel"><button id="p-close"></button><h2 id="p-title"></h2><div id="p-body"></div></dialog>
+<p id="fail" class="win" hidden></p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
