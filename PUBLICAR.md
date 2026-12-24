@@ -3,7 +3,7 @@
 Las dos apps salen de la misma web (`apps/web`) y llevan todo adentro. La versión está en `apps/app/package.json`; el número de build sube solo en cada envío.
 
 - Id de la app: `com.vajrakula.shambhala`. **No se puede cambiar después del primer envío.**
-- Nombre en las tiendas: `Dreaming of Shambhala`. Nombre bajo el ícono: `Shambhala`.
+- Nombre en las tiendas: `Dreaming of Shambhala`. Nombre bajo el ícono: `Dreaming of Shambhala` en iPhone, porque Apple rechaza los que ya usa otra app, y `Shambhala` en Android.
 
 ## Antes de la primera vez
 
