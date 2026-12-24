@@ -1,12 +1,12 @@
 // Takes the store screenshots from the real game, in the six languages and the three sizes the stores ask for.
-// Needs Playwright:  npx -p playwright node store/make-screenshots.cjs [en es ...] [iphone ipad android]
+// Needs Playwright:  npx -p playwright node store/make-screenshots.cjs [en es ...] [iphone ipad android] [character]
 const { chromium } = require('playwright');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { createServer } = require('node:http');
 const { extname, join } = require('node:path');
 
 const WEB = join(__dirname, '../apps/web');
-const SIZES = { iphone: [440, 956, 3], ipad: [1032, 1376, 2], android: [360, 640, 3] };   // 1320 × 2868, 2064 × 2752, 1080 × 1920
+const SIZES = { iphone: [440, 956, 3], ipad: [1032, 1376, 2], android: [432, 864, 2.5] };   // 1320 × 2868, 2064 × 2752, 1080 × 2160
 const asked = process.argv.slice(2), pick = (all) => { const some = all.filter((v) => asked.includes(v)); return some.length ? some : all; };
 const LANGS = pick(['en', 'es', 'pt', 'fr', 'el', 'hi']);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -29,6 +29,7 @@ async function shoot(browser, lang, size) {
     await fine(false);
   };
   await page.addInitScript(([lang, look, scale]) => {
+    self.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 150);   // a few frames a second are enough here
     Object.defineProperty(self, 'devicePixelRatio', { get: () => (self.fine ? scale : 0.4) });
     for (const [k, v] of Object.entries({ lang, met: '1', mute: '1', look: JSON.stringify(look), practice: '{"voice":false}' })) localStorage['shambhala.' + k] = v;
   }, [lang, LOOK, scale]);
@@ -37,7 +38,8 @@ async function shoot(browser, lang, size) {
   // The preview and the little portraits are drawn once, when the window opens, so it opens again at full resolution.
   await fine(true);
   await page.evaluate(async (lang) => { self.game = (await import('/js/main.js')).game; self.t = (await import('/js/i18n.js')).t; await game.setLang(lang); document.querySelectorAll('.tabs button')[2].click(); document.activeElement.blur(); }, lang);
-  await page.waitForTimeout(3500); await take('2-character');
+  await page.waitForTimeout(5000); await take('2-character');
+  if (asked.includes('character')) return page.context().close();
   const talking = () => page.waitForFunction(() => game.state.spot && !game.state.busy, null, { timeout: 90000 });
   await page.evaluate(() => {
     document.getElementById('panel').close();
@@ -51,7 +53,12 @@ async function shoot(browser, lang, size) {
   const until = (key) => page.evaluate(async (key) => {
     const $ = (id) => document.getElementById(id), nap = (ms) => new Promise((r) => setTimeout(r, ms));
     while ($('practice').hidden) await nap(100);
-    while ($('q-text').textContent !== t.say[key]) { $('q-skip').click(); await nap(60); }
+    while ($('q-text').textContent !== t.say[key]) {
+      if ($('practice').hidden) throw Error(`the practice ended before ${key}`);
+      const now = $('q-text').textContent;
+      $('q-skip').click();
+      for (let i = 0; i < 40 && $('q-text').textContent === now; i++) await nap(25);
+    }
     $('q-pause').click();
     while (game.state.busy) await nap(100);
   }, key);
