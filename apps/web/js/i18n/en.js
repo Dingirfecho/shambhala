@@ -1,6 +1,7 @@
 export default {
   ui: {
     talk: 'Talk', traveller: 'a traveller',
+    getApp: "Get the app:",
     docTitle: 'Dreaming of Shambhala', dream: 'Dream', person: 'Character', journal: 'Dreams', more: 'More', back: 'Go to the kingdom',
     soundOn: 'Sound on', soundOff: 'Sound off',
     mapLabel: 'The land of Shambhala. Use the arrow keys to walk and Enter to talk or to look at what is near you.',

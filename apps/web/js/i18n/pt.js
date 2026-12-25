@@ -1,6 +1,7 @@
 export default {
   ui: {
     talk: 'Falar', traveller: 'alguém que viaja',
+    getApp: "Baixe o app:",
     docTitle: 'Sonhar com Shambhala', dream: 'Sonhar', person: 'Personagem', journal: 'Sonhos', more: 'Mais', back: 'Ir ao reino', soundOn: 'Ativar som',
     soundOff: 'Silenciar', mapLabel: 'A terra de Shambhala. As setas servem para caminhar e Enter para falar ou olhar o que está perto.',
     hint: 'Toque no chão para caminhar, e nas pessoas e marcas douradas para falar e olhar.',

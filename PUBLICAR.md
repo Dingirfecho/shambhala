@@ -38,6 +38,10 @@ En GitHub: Actions, **Publicar apps**, Run workflow.
 - **Si las Mac de GitHub se demoran:** en tu Mac, con Xcode, `APPLE_TEAM_ID=XXXXXXXXXX bash scripts/enviar-iphone.sh` compila, firma con la cuenta abierta en Xcode y sube a TestFlight. La Mac tiene que estar desbloqueada.
 - **Android, la primera vez:** desmarca *Subir a Google Play*, descarga `android-aab` al pie de la ejecución y súbelo a mano en Prueba interna. Desde la segunda vez se sube solo.
 
+## Cuando una app ya esté en la tienda
+
+Los enlaces a las tiendas aparecen solo en la web, al crear el personaje y en Más. Se cargan en `STORES`, en `apps/web/js/windows.js`. Ya está el de Google Play; falta sumar el del App Store cuando Apple la apruebe: https://apps.apple.com/app/id6851880045
+
 ## Qué poner en las fichas
 
 | Campo | Dónde está |

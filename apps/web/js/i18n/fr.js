@@ -1,6 +1,7 @@
 export default {
   ui: {
     talk: 'Parler', traveller: 'une personne en voyage',
+    getApp: "Télécharger l'app :",
     docTitle: 'Rêver de Shambhala', dream: 'Rêver', person: 'Personnage', journal: 'Rêves', more: 'Plus', back: 'Aller au royaume',
     soundOn: 'Activer le son', soundOff: 'Couper le son',
     mapLabel: 'La terre de Shambhala. Les flèches servent à marcher et Entrée à parler ou à regarder ce qui est proche.',

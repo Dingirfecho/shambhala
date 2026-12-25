@@ -1,6 +1,7 @@
 export default {
   ui: {
     talk: 'Hablar', traveller: 'alguien que viaja',
+    getApp: "Descarga la app:",
     docTitle: 'Soñar con Shambhala', dream: 'Soñar', person: 'Personaje', journal: 'Sueños', more: 'Más', back: 'Ir al reino', soundOn: 'Activar sonido',
     soundOff: 'Silenciar', mapLabel: 'La tierra de Shambhala. Las flechas sirven para caminar y Enter para hablar o mirar lo que está cerca.',
     hint: 'Toca el suelo para caminar, y a las personas y las marcas doradas para hablar y mirar.',

@@ -73,6 +73,15 @@ function gallery(legend, options, value, change, lookOf, full) {
   return f;
 }
 
+// The apps, offered only on the web. Add the App Store address here when Apple approves it.
+const STORES = [['Google Play', 'https://play.google.com/store/apps/details?id=com.vajrakula.shambhala']];
+function stores() {
+  if (self.NATIVE) return [];
+  const p = el('p', t.ui.getApp, 'stores');
+  for (const [name, url] of STORES) { const a = el('a', name); a.href = url; a.target = '_blank'; a.rel = 'noopener'; p.append(' ', a); }
+  return [p];
+}
+
 const TABS = ['being', 'body', 'clothes', 'extras'];
 export function showCreator(game, focus, first, then) {
   const c = t.look, look = { ...game.look }, box = el('div'), stand = el('div'), canvas = el('canvas'), side = el('div'), form = el('div'), tabs = el('div', '', 'tabs');
@@ -141,7 +150,7 @@ export function showCreator(game, focus, first, then) {
     tabs.replaceChildren(...TABS.map((k, i) => { const b = button(c.tabs[i], () => { tab = k; fill(); panel.scrollTop = 0; tabs.children[i].focus(); }); b.setAttribute('aria-pressed', String(k === tab)); return b; }));
   };
   side.className = 'side';
-  side.append(button(c.random, () => { Object.assign(look, randomLook()); stage.set(look); keepLook(); fill(); }, 'act'), button(first ? c.start : c.save, () => panel.close(), 'act main'));
+  side.append(button(c.random, () => { Object.assign(look, randomLook()); stage.set(look); keepLook(); fill(); }, 'act'), button(first ? c.start : c.save, () => panel.close(), 'act main'), ...(first ? stores() : []));
   stand.append(canvas, side);
   const right = el('div');
   right.append(tabs, form);
@@ -251,7 +260,7 @@ export function showMore(game) {
     { text: t.arrival.call, go: call },
     { text: t.ui.kings, go: showKings }, { text: t.ui.about, go: showAbout }, { text: t.ui.language, go: () => showLanguages(game) },
     { text: muted() ? t.ui.soundOn : t.ui.soundOff, go: game.toggleSound },
-  ]), ...guideChoices());
+  ]), ...stores(), ...guideChoices());
 }
 export function showLanguages(game) { show(t.ui.language, list(LANGS.map((l) => ({ text: l.label, lang: l.code, current: l.code === t.code, go: () => game.setLang(l.code) })))); }
 

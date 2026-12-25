@@ -140,6 +140,7 @@ textarea{min-height:130px;resize:vertical}
 .slide input{grid-column:1/-1;width:100%;accent-color:var(--red);min-height:34px;margin:0}
 .check{display:flex;gap:10px;align-items:center;min-height:44px}
 .check input{width:22px;height:22px;accent-color:var(--red);flex:none}
+.stores{font-size:17px;margin:6px 0}.stores a{display:inline-block;padding:4px 0;font-weight:700}
 .note{color:var(--soft);font-size:17px}
 .entry{border-top:1px solid #8d6f4977;padding:10px 0}
 .entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0}
