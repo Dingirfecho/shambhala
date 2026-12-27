@@ -10,12 +10,14 @@ import { guide, PACES, setGuide } from './guide.js';
 import { keep, minutes, practice, settings, TEACHING, voiceFor } from './practice.js';
 import { muted } from './audio.js';
 import { call } from './arrival.js';
+import { setSpeed, SPEEDS, unlock, view } from './walkview.js';
 
 const panel = $('panel');
 let onClose = null;
 function show(title, ...body) {
   $('p-title').textContent = title;
   $('p-body').replaceChildren(...body);
+  unlock(true);
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
 }
@@ -257,10 +259,19 @@ function guideChoices() {
 }
 export function showMore(game) {
   show(t.ui.more, list([
-    { text: t.arrival.call, go: call },
+    { text: t.view.title, go: () => showPerspective(game) }, { text: t.arrival.call, go: call },
     { text: t.ui.kings, go: showKings }, { text: t.ui.about, go: showAbout }, { text: t.ui.language, go: () => showLanguages(game) },
     { text: muted() ? t.ui.soundOn : t.ui.soundOff, go: game.toggleSound },
   ]), ...stores(), ...guideChoices());
+}
+/** The map from outside, or the walker's own eyes. */
+export function showPerspective(game) {
+  const v = t.view, now = game.state.walk ? 'eyes' : 'above';
+  // Only the way of moving that this device has.
+  const keys = matchMedia('(any-hover: hover) and (any-pointer: fine)').matches, touch = matchMedia('(any-pointer: coarse)').matches;
+  show(v.title, el('p', v.about, 'note'),
+    list(['above', 'eyes'].map((k) => ({ text: v[k], current: k === now, go: () => { panel.close(); game.setView(k); } }))),
+    el('h3', v.how), ...(keys || !touch ? [el('p', v.keys)] : []), ...(touch ? [el('p', v.touch)] : []), choose(v.speed, named(SPEEDS, v.speeds), view.speed, setSpeed));
 }
 export function showLanguages(game) { show(t.ui.language, list(LANGS.map((l) => ({ text: l.label, lang: l.code, current: l.code === t.code, go: () => game.setLang(l.code) })))); }
 

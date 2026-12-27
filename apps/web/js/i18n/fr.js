@@ -1,4 +1,19 @@
 export default {
+  view: {
+    hintKeys: "WASD (ou ZQSD) pour marcher, espace pour sauter, E pour interagir. Cliquez pour regarder avec la souris.",
+    hintTouch: "Cercle : marcher. Flèche : sauter. Faites glisser pour regarder, touchez un nom pour interagir.",
+    title: "Changement de perspective",
+    about: "Voyez Shambhala d’en haut, ou parcourez-la de vos propres yeux.",
+    above: "D’en haut",
+    eyes: "De mes propres yeux",
+    how: "Comment se déplacer",
+    keys: "Sur ordinateur : W, A, S et D pour marcher (Z, Q, S et D sur un clavier AZERTY), la barre d’espace pour sauter et E pour interagir. Cliquez pour regarder autour avec la souris, et appuyez sur Échap pour la libérer. V change la perspective.",
+    touch: "Sur téléphone ou tablette : le cercle de gauche pour marcher et la flèche pour sauter. Faites glisser n’importe où pour regarder autour, et touchez le nom de qui se trouve devant vous pour interagir.",
+    speed: "Vitesse de rotation de la vue",
+    speeds: ["Lente", "Normale", "Rapide"],
+    jump: "Sauter",
+    stick: "Marcher",
+  },
   ui: {
     talk: 'Parler', traveller: 'une personne en voyage',
     getApp: "Télécharger l'app :",

@@ -12,6 +12,8 @@ export const button = (text, go, cls) => { const b = el('button', text, cls); b.
 const ICONS = {
   left: '<path d="M8 5a7 7 0 1 1-2.5 9"/><path d="M8.5 1.5V8.5H2" />', right: '<path d="M16 5a7 7 0 1 0 2.5 9"/><path d="M15.5 1.5V8.5H22"/>',
   in: '<path d="M12 5v14M5 12h14"/>', out: '<path d="M5 12h14"/>', tilt: '<path d="M3 9l9-5 9 5-9 5zM3 14l9 5 9-5"/>',
+  view: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>',
+  jump: '<path d="M12 16V4M6.5 9.5 12 4l5.500 5.500M5 20.5h14"/>',
   night: '<path d="M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z" fill="currentColor"/>',
   day: '<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/>',
   soundOff: '<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',

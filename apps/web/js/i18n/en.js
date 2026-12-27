@@ -1,4 +1,19 @@
 export default {
+  view: {
+    hintKeys: "WASD to walk, space to jump, E to interact. Click to look with the mouse.",
+    hintTouch: "Circle: walk. Arrow: jump. Drag to look, touch a name to interact.",
+    title: "Change of perspective",
+    about: "See Shambhala from above, or walk through it with your own eyes.",
+    above: "From above",
+    eyes: "With my own eyes",
+    how: "How to move",
+    keys: "On a computer: W, A, S and D walk, the space bar jumps and E interacts. Click to look around with the mouse, and press Esc to free it. V changes the perspective.",
+    touch: "On a phone or tablet: the circle on the left walks and the arrow jumps. Drag anywhere to look around, and touch the name of whoever is in front of you to interact.",
+    speed: "How fast the view turns",
+    speeds: ["Slow", "Normal", "Fast"],
+    jump: "Jump",
+    stick: "Walk",
+  },
   ui: {
     talk: 'Talk', traveller: 'a traveller',
     getApp: "Get the app:",

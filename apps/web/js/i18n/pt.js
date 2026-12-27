@@ -1,4 +1,19 @@
 export default {
+  view: {
+    hintKeys: "WASD para caminhar, espaço para pular, E para interagir. Clique para olhar com o mouse.",
+    hintTouch: "Círculo: caminhar. Seta: pular. Arraste para olhar e toque num nome para interagir.",
+    title: "Mudança de perspectiva",
+    about: "Veja Shambhala de cima ou percorra-a com os seus próprios olhos.",
+    above: "De cima",
+    eyes: "Com os meus próprios olhos",
+    how: "Como se mover",
+    keys: "No computador: W, A, S e D caminham, a barra de espaço pula e E interage. Clique para olhar em volta com o mouse, e aperte Esc para soltá-lo. V muda a perspectiva.",
+    touch: "No celular ou tablet: o círculo da esquerda caminha e a seta pula. Arraste em qualquer lugar para olhar em volta, e toque no nome de quem estiver à sua frente para interagir.",
+    speed: "Velocidade ao girar a vista",
+    speeds: ["Lenta", "Normal", "Rápida"],
+    jump: "Pular",
+    stick: "Caminhar",
+  },
   ui: {
     talk: 'Falar', traveller: 'alguém que viaja',
     getApp: "Baixe o app:",

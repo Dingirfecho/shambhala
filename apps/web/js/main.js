@@ -9,11 +9,12 @@ import { load, pickLanguage, t } from './i18n.js';
 import { portrait } from './studio.js';
 import * as audio from './audio.js';
 import { $, el, icon, store } from './dom.js';
-import { showCreator, showJournal, showMore, showPlaces, showPractice } from './windows.js';
+import { hint, showCreator, showJournal, showMore, showPerspective, showPlaces, showPractice } from './windows.js';
 import { practice } from './practice.js';
 import { follow, writeGuide } from './guide.js';
 import { BEINGS, startOf } from './beings.js';
 import * as arrival from './arrival.js';
+import * as walk from './walkview.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -25,7 +26,8 @@ let renderer;
 try { renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); } catch { /* reported in start() */ }
 
 const scene = new Scene();
-const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+const above = new OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+let camera = above; // or the walker's own eyes
 const sun = new DirectionalLight(0xffffff, 1);
 const sky = new HemisphereLight(0xffffff, 0x888888, 1);
 const lamp = new PointLight(0xffc877, 0, 34, 1.1);
@@ -54,7 +56,7 @@ const NIGHT = {
 
 const state = {
   map: null, id: null, night: store.get('night') === '1', nightK: 0, turn: 0, yaw: Math.PI / 4, tilt: 0, pitch: TILTS[0],
-  level: 2, zoom: 40, x: 0, y: 0, z: 0, goal: { x: 0, y: 0, z: 0 }, follow: true, w: 0, h: 0, busy: false, spot: null, dream: null,
+  level: 2, zoom: 40, x: 0, y: 0, z: 0, goal: { x: 0, y: 0, z: 0 }, follow: true, w: 0, h: 0, busy: false, spot: null, dream: null, walk: store.get('view') === 'eyes',
 };
 state.nightK = state.night ? 1 : 0;
 const seen = new Set(JSON.parse(store.get('seen') || '[]'));
@@ -76,7 +78,9 @@ function resize() {
 function paintSky() {
   const c = $('sky'), w = (c.width = innerWidth), h = (c.height = innerHeight), g = c.getContext('2d');
   const dark = state.night || state.dream, fill = g.createLinearGradient(0, 0, 0, h);
-  (dark ? NIGHT : DAY).back.forEach((k, i, a) => fill.addColorStop(i / (a.length - 1), k));
+  const { back } = dark ? NIGHT : DAY;
+  walk.paintDome(back, dark);
+  back.forEach((k, i, a) => fill.addColorStop(i / (a.length - 1), k));
   g.fillStyle = fill;
   g.fillRect(0, 0, w, h);
   if (!dark) return;
@@ -177,9 +181,11 @@ function buildActors(map) {
   }
 }
 
+const baseYaw = () => Math.PI / 4 + (state.turn * Math.PI) / 2;
 const turnTo = (mesh, want, k) => { const d = ((want - mesh.rotation.y + Math.PI * 3) % TAU) - Math.PI; mesh.rotation.y += d * k; };
 
 function moveActors(map, dt, time) {
+  const front = walk.active() ? baseYaw() : state.yaw; // people do not turn with the walker's head
   for (const a of map.live) {
     if (a.cloud) {
       const g = a.ang + time * 0.006;
@@ -190,7 +196,7 @@ function moveActors(map, dt, time) {
     if (a.still) { animate(a.figure, a.still, time); continue; }
     if (a.npc) {
       const s = a.npc, d = Math.hypot(hero.x - a.x, hero.z - a.z), talking = state.spot === s;
-      if (!s.pose || talking) turnTo(a.mesh, d < 3.5 ? Math.atan2(hero.x - a.x, hero.z - a.z) : state.yaw, Math.min(1, dt * 5));
+      if (!s.pose || talking) turnTo(a.mesh, d < 3.5 ? Math.atan2(hero.x - a.x, hero.z - a.z) : front, Math.min(1, dt * 5));
       animate(a.figure, s.pose || (talking ? 'talk' : 'idle'), time + a.phase);
       continue;
     }
@@ -261,17 +267,26 @@ function putHero(tile, facing) {
   hero.pose = 'idle';
   Object.assign(hero, { x: tile.x, z: tile.z, y: state.map.world.heightAt(tile.x, tile.z) });
   if (facing !== undefined) hero.facing = facing;
+  if (state.walk) walk.settle(facing);
 }
 
 const WALK = 3.3; // tiles a second
 function moveHero(dt, time) {
   if (state.dream === 'bed') return;
+  if (walk.active() && walk.steering() && !state.spot && !state.busy) { hero.path = []; hero.then = hero.step = null; }
+  if (walk.active() && !hero.step && !hero.path.length) {
+    hero.moving = walk.move(dt);
+    hero.mesh.position.set(hero.x, hero.y, hero.z);
+    if (state.follow) Object.assign(state.goal, { x: hero.x, y: hero.y + 0.6 * state.map.scale, z: hero.z });
+    return;
+  }
+  hero.moving = !!hero.step;
   let left = dt * WALK * hero.pace;
   while (left > 0) {
     if (!hero.step) {
       const next = hero.path.shift() || (state.spot || state.dream || $('panel').open ? null : keyStep());
       if (!next) break;
-      hero.step = { from: hero.tile, to: next, a: state.map.world.heightAt(hero.tile.x, hero.tile.z), b: state.map.world.heightAt(next.x, next.z) };
+      hero.step = { from: { x: hero.x, z: hero.z }, to: next, a: state.map.world.heightAt(hero.x, hero.z), b: state.map.world.heightAt(next.x, next.z) };
       hero.t = 0;
       hero.pose = 'walk';
       state.follow = true;
@@ -297,6 +312,12 @@ function moveHero(dt, time) {
   if (state.follow && !state.dream) Object.assign(state.goal, { x: hero.x, y: hero.y + 0.6 * state.map.scale, z: hero.z });
 }
 
+/** The keys and the thumb stick take over from any path. */
+game.freeWalk = () => {
+  hero.path = [];
+  hero.then = hero.step = null;
+  if (state.spot) closeSpot();
+};
 function keyStep() {
   const sx = keys.has('arrowright') - keys.has('arrowleft'), sy = keys.has('arrowdown') - keys.has('arrowup');
   if (!sx && !sy) return null;
@@ -347,10 +368,13 @@ function sideOf(s) {
   return taken(s) ? nearestOpen(state.map.world, x + Math.sin(state.yaw) * 0.6, z + Math.cos(state.yaw) * 0.6, state.map.reach) : state.map.world.tile(x, z);
 }
 
+/** With the walker's own eyes, great things are looked at from the front and not from their side. */
+const frontOf = (s) => (state.walk && s.mark ? nearestOpen(state.map.world, s.mark[0], s.mark[2] + 2.6, state.map.reach) : sideOf(s));
+
 /** Go straight to a spot, on either map. */
 async function jump(id, map = state.id) {
   if (map !== state.id) await open(map, { spot: id });
-  else { const s = spotOf(id); putHero(sideOf(s)); }
+  else { const s = spotOf(id); putHero(frontOf(s)); }
   state.follow = true;
   if (state.level === 0) state.level = 2;
   openSpot(id);
@@ -372,6 +396,7 @@ function openSpot(id) {
   hero.then = null;
   if (!s.enter) hero.facing = Math.atan2((s.mark?.[0] ?? s.at[0]) - hero.x, (s.mark?.[2] ?? s.at[1]) - hero.z);
   if (hero.x === s.at[0] && hero.z === s.at[1] && !s.mark) hero.facing = state.yaw;
+  if (state.walk && !s.enter) walk.lookAt(s.mark?.[0] ?? s.at[0], s.mark?.[2] ?? s.at[1], s.mark ? (state.h > state.w ? 0.28 : 0.1) : s.scale < 0.9 ? -0.2 : -0.04);
   if (!seen.has(id)) { seen.add(id); store.set('seen', JSON.stringify([...seen])); }
   audio.sfx('open');
   showSpot();
@@ -380,6 +405,7 @@ function closeSpot() {
   if (!state.spot) return;
   state.spot = null;
   showSpot();
+  walk.relock();
 }
 
 game.closeSpot = closeSpot;
@@ -390,6 +416,7 @@ game.converse = (talk) => {
   chat = { asked: [], text: null, closed: false };
   state.spot = talk;
   hero.facing = Math.atan2(talk.at[0] - hero.x, talk.at[1] - hero.z);
+  if (state.walk) walk.lookAt(...talk.at);
   audio.sfx('open');
   showSpot();
 };
@@ -401,6 +428,8 @@ function showSpot() {
   $('info').hidden = !s;
   document.body.classList.toggle('reading', !!s);
   if (!s) return;
+  walk.stop();
+  walk.unlock(true);
   const [name, text] = words(s);
   $('i-name').textContent = name;
   const greet = GREETERS.includes(s.id) ? t.hello[game.look.being === 'human' ? 'human' : BEINGS[game.look.being].group] : '';
@@ -436,19 +465,42 @@ function meet(a) {
   a.said = a.said === undefined ? (a.look * 5) % t.passers.length : (a.said + 1) % t.passers.length;
   state.spot = { id: 'passer', live: a, who: a.cfg, line: a.said, at: [a.x, a.z] };
   hero.facing = Math.atan2(a.x - hero.x, a.z - hero.z);
+  if (state.walk) walk.lookAt(a.x, a.z);
   audio.sfx('open');
   showSpot();
 }
+game.walkers = walkers;
+game.others = () => [...arrival.here(), ...state.map.live.filter((a) => a.walk || a.npc)];
 /** Walk up to someone on the move. */
 function approach(a) {
   if (Math.hypot(a.x - hero.x, a.z - hero.z) < 1.7) return meet(a);
   goTo(state.map.world.tile(Math.round(a.x), Math.round(a.z)), true, () => (Math.hypot(a.x - hero.x, a.z - hero.z) < 2.6 ? meet(a) : approach(a)));
 }
-$('near').onclick = () => near.walker && approach(near.walker);
+$('near').onclick = () => (walk.active() ? touch() : near.walker && approach(near.walker));
+/** Seen with the walker's own eyes: what is in front, and the button that reaches for it. */
+let ahead = null;
+function moveAim() {
+  const b = $('near');
+  ahead = $('panel').open ? null : walk.aim();
+  near.walker = ahead?.walker || null;
+  b.hidden = !ahead;
+  if (!ahead) return;
+  const name = ahead.spot ? words(ahead.spot)[0] : ahead.walker.meet ? t.arrival.name : beingName(ahead.walker.cfg);
+  if (b.dataset.name !== name) { b.dataset.name = name; b.replaceChildren(el('kbd', 'E'), el('span', name)); }
+  b.style.transform = '';
+}
+function touch() {
+  if (!ahead || state.spot) return;
+  hero.path = [];
+  hero.step = null;
+  if (ahead.spot) openSpot(ahead.spot.id); else meet(ahead.walker);
+}
 function moveNear() {
+  if (walk.active()) return moveAim();
   const b = $('near'), able = !state.spot && !state.dream && !state.busy && state.level > 0;
   const [d, a] = able ? walkers().map((q) => [Math.hypot(q.x - hero.x, q.z - hero.z), q]).sort((p, q) => p[0] - q[0])[0] || [9] : [9];
   near.walker = d < 2.4 ? a : null;
+  if (b.dataset.name) { delete b.dataset.name; b.textContent = t.ui.talk; }
   b.hidden = !near.walker;
   if (b.hidden) return;
   v.set(a.x, a.mesh.position.y + 1.5 * state.map.scale, a.z).project(camera);
@@ -499,9 +551,10 @@ const reserved = () => ['banner', 'menu', 'camera', 'info', 'guide', 'near'].fil
 const v = new Vector3();
 function movePins() {
   v.set(hero.x, hero.y + 1.42 * state.map.scale, hero.z).project(camera);
-  me.hidden = !game.look.name || !!state.spot || state.level === 0;
+  const eyes = walk.active();
+  me.hidden = eyes || !game.look.name || !!state.spot || state.level === 0;
   if (me.textContent !== game.look.name) me.textContent = game.look.name;
-  arrival.label((x, y, z) => { v.set(x, y, z).project(camera); return [((v.x + 1) / 2) * state.w, ((1 - v.y) / 2) * state.h]; });
+  arrival.label((x, y, z) => { v.set(x, y, z).project(camera); return eyes ? [-999, -999] : [((v.x + 1) / 2) * state.w, ((1 - v.y) / 2) * state.h]; });
   v.set(hero.x, hero.y + 1.42 * state.map.scale, hero.z).project(camera);
   me.style.transform = `translate(${(((v.x + 1) / 2) * state.w).toFixed(1)}px,${(((1 - v.y) / 2) * state.h).toFixed(1)}px) translate(-50%,-100%)`;
   const taken = reserved(), far = (s) => Math.hypot(s.at[0] - hero.x, s.at[1] - hero.z);
@@ -509,10 +562,10 @@ function movePins() {
   for (const [d, s] of order) {
     const b = pins.get(s.id);
     v.set(...s.top).project(camera);
-    const x = ((v.x + 1) / 2) * state.w, y = ((1 - v.y) / 2) * state.h, off = x < -20 || x > state.w + 20 || y < 10 || y > state.h + 20;
-    b.style.visibility = off || state.dream ? 'hidden' : 'visible';
+    const x = ((v.x + 1) / 2) * state.w, y = ((1 - v.y) / 2) * state.h, off = (eyes && (v.z > 1 || d > 9)) || x < -20 || x > state.w + 20 || y < 10 || y > state.h + 20;
+    b.style.visibility = off || state.dream || (eyes && state.spot) ? 'hidden' : 'visible';
     if (off) continue;
-    const on = s === state.spot, wants = on || d < 3.2 || (state.level < 2 && (s.place || s.enter)) || (s.big && d < 12);
+    const on = s === state.spot, wants = on || d < (eyes ? 4.5 : 3.2) || (state.level < 2 && (s.place || s.enter)) || (s.big && d < 12 && !eyes);
     const w = b._w || (b._w = b.firstChild.offsetWidth || 90), box = [x - w / 2 - 3, y - 52, x + w / 2 + 3, y - 20];
     const hit = box[0] < 0 || box[2] > state.w || box[1] < 0 || taken.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
     b.classList.toggle('on', on);
@@ -540,24 +593,59 @@ function applyLight() {
 // --- camera -----------------------------------------------------------------
 const right = new Vector3(), up = new Vector3(), dir = new Vector3(), at = new Vector3();
 let shiftNow = 0;
-function placeCamera() {
+function placeCamera(dt) {
   const { yaw, pitch, zoom, w, h } = state;
   dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   at.set(state.x, state.y, state.z);
   // Keep the walker clear of the text window at the bottom.
-  const info = $('info'), want = info.hidden ? 0 : -info.offsetHeight / 2.4;
+  const info = $('info'), want = info.hidden ? 0 : -info.offsetHeight / 2.4, eyes = walk.active();
+  // Seen with the walker's eyes, a face goes to the middle of what the text leaves free.
+  const inset = info.hidden ? 0 : Math.max(0, h / 2 - ($('menu').getBoundingClientRect().bottom + info.getBoundingClientRect().top) / 2);
+  hero.mesh.visible = !eyes;
+  walk.dome.visible = eyes;
+  if (eyes !== (camera !== above)) { camera = eyes ? walk.camera : above; document.body.classList.toggle('walking', eyes); for (const b of pins.values()) b._w = 0; }
+  if (eyes) {
+    walk.place(dt, inset);
+    state.map.world.uCam.value.set(0, 0); // no mountain sinks
+    return;
+  }
   shiftNow = calm.matches ? want : lerp(shiftNow, want, 0.12);
-  camera.left = -w / 2 / zoom;
-  camera.right = w / 2 / zoom;
-  camera.top = (h / 2 + shiftNow) / zoom;
-  camera.bottom = (-h / 2 + shiftNow) / zoom;
-  camera.position.copy(at).addScaledVector(dir, 150);
-  camera.lookAt(at);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
+  above.left = -w / 2 / zoom;
+  above.right = w / 2 / zoom;
+  above.top = (h / 2 + shiftNow) / zoom;
+  above.bottom = (-h / 2 + shiftNow) / zoom;
+  above.position.copy(at).addScaledVector(dir, 150);
+  above.lookAt(at);
+  above.updateProjectionMatrix();
+  above.updateMatrixWorld();
   state.map.world.uCam.value.set(Math.sin(yaw), Math.cos(yaw));
 }
 function rotate(d) { state.turn += d; }
+/** 'above' is the map seen from outside; 'eyes' is the walker's own view. */
+game.setView = (to) => {
+  const eyes = to === 'eyes';
+  if (eyes === state.walk) return;
+  store.set('view', to);
+  closeSpot();
+  hero.path = [];
+  hero.then = null;
+  if (eyes) {
+    if (state.level === 0) state.level = 2;
+    state.walk = true;
+    walk.settle(hero.facing);
+    hint(matchMedia('(pointer: coarse)').matches ? t.view.hintTouch : t.view.hintKeys);
+  } else {
+    walk.unlock();
+    // The map turns to look the same way, and the walker stands on a tile again.
+    state.turn = Math.round((walk.view.yaw + Math.PI * 0.75) / (Math.PI / 2));
+    state.yaw = walk.view.yaw + Math.PI;
+    state.walk = false;
+    if (!hero.step) putHero(hero.tile, walk.view.yaw);
+    state.follow = true;
+    Object.assign(state, { x: hero.x, y: hero.y, z: hero.z });
+  }
+  write();
+};
 game.setLevel = setLevel;
 function setLevel(l) {
   state.level = Math.max(0, Math.min(3, l));
@@ -596,7 +684,7 @@ async function open(id, { quiet, spot } = {}) {
     if (m.lamp) lamp.position.set(...m.lamp);
     hero.mesh.scale.setScalar(m.scale);
     const back = id === 'kingdom' && from === 'kalapa' && !spot && !quiet ? 'kalapa' : spot;
-    putHero(back ? sideOf(spotOf(back)) : m.world.tile(...m.start), m.startFacing);
+    putHero(back ? frontOf(spotOf(back)) : m.world.tile(...m.start), m.startFacing);
     state.follow = true;
     // In the kingdom, start with the mountains behind and the land in front.
     state.turn = id === 'kingdom' ? 1 : 0;
@@ -664,17 +752,21 @@ function write() {
   $('title').textContent = t.maps[state.id][0];
   $('subtitle').textContent = t.maps[state.id][1];
   for (const k of ['dream', 'person', 'places', 'journal', 'more']) $(`b-${k}`).textContent = u[k];
-  for (const [id, k] of [['c-left', 'left'], ['c-right', 'right'], ['c-in', 'in'], ['c-out', 'out'], ['c-tilt', 'tilt'], ['c-night', state.night ? 'day' : 'night'], ['c-sound', audio.muted() ? 'soundOn' : 'soundOff']]) {
+  for (const [id, k] of [['c-left', 'left'], ['c-right', 'right'], ['c-in', 'in'], ['c-out', 'out'], ['c-tilt', 'tilt'], ['c-view', 'view'], ['c-night', state.night ? 'day' : 'night'], ['c-sound', audio.muted() ? 'soundOn' : 'soundOff']]) {
     $(id).innerHTML = icon(k);
-    $(id).title = u[k];
-    $(id).setAttribute('aria-label', u[k]);
+    $(id).title = k === 'view' ? t.view.title : u[k];
+    $(id).setAttribute('aria-label', $(id).title);
   }
   $('map').setAttribute('aria-label', u.mapLabel);
   $('i-close').textContent = u.close;
+  $('jump').innerHTML = icon('jump');
+  $('jump').setAttribute('aria-label', t.view.jump);
+  $('stick').setAttribute('aria-label', t.view.stick);
+  delete $('near').dataset.name;
   $('p-close').innerHTML = icon('close');
   $('p-close').setAttribute('aria-label', u.close);
   for (const s of state.map.spots) { const b = pins.get(s.id); b.firstChild.textContent = words(s)[0]; b.setAttribute('aria-label', words(s)[0]); b._w = 0; }
-  $('near').textContent = u.talk;
+  if (!$('near').dataset.name) $('near').textContent = u.talk;
   arrival.write();
   writeGuide();
   if (state.spot) chat = { asked: [], text: null, closed: false };
@@ -697,6 +789,7 @@ function pan(dx, dy) {
   Object.assign(state, { x: g.x, z: g.z });
 }
 canvas.addEventListener('pointerdown', (e) => {
+  if (walk.locked()) return touch();
   canvas.setPointerCapture(e.pointerId);
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   if (touches.size === 1) drag = { x: e.clientX, y: e.clientY, far: 0 };
@@ -705,21 +798,21 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (!touches.has(e.pointerId) || state.dream) return;
   touches.set(e.pointerId, [e.clientX, e.clientY]);
-  if (touches.size === 2) {
+  if (touches.size === 2 && !walk.active()) {
     const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
     if (d > pinch * 1.35) { setLevel(state.level + 1); pinch = d; } else if (d < pinch / 1.35) { setLevel(state.level - 1); pinch = d; }
     return;
   }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.far += Math.abs(dx) + Math.abs(dy);
-  if (drag.far > 8) { canvas.classList.add('drag'); pan(dx, dy); }
+  if (drag.far > 8) { canvas.classList.add('drag'); if (walk.active()) walk.look(-dx * 1.2, -dy * 1.2); else pan(dx, dy); }
   drag.x = e.clientX;
   drag.y = e.clientY;
 });
 function release(e) {
   const had = touches.delete(e.pointerId);
   canvas.classList.remove('drag');
-  if (had && e.type === 'pointerup' && drag && drag.far <= 8 && touches.size === 0) tap(e.clientX, e.clientY);
+  if (had && e.type === 'pointerup' && drag && drag.far <= 8 && touches.size === 0) { if (walk.active() && e.pointerType === 'mouse') { closeSpot(); walk.lock(); } else tap(e.clientX, e.clientY); }
   if (touches.size === 1) { const [p] = touches.values(); drag = { x: p[0], y: p[1], far: 99 }; }
 }
 canvas.addEventListener('pointerup', release);
@@ -735,18 +828,19 @@ function tap(x, y) {
   closeSpot();
   hero.pace = 1;
   // A person or object near the finger comes first.
-  let best = null, nearest = Math.max(26, state.zoom * 0.55);
+  const eyes = walk.active();
+  let best = null, nearest = eyes ? 60 : Math.max(26, state.zoom * 0.55);
   for (const s of state.map.spots) {
     if (!s.who && !s.thing) continue;
     v.set(s.at[0], s.y + (s.who ? 0.65 * state.map.scale : 0.6), s.at[1]).project(camera);
     const d = Math.hypot(((v.x + 1) / 2) * state.w - x, ((1 - v.y) / 2) * state.h - y);
-    if (d < nearest) { nearest = d; best = s; }
+    if (v.z < 1 && d < nearest) { nearest = d; best = s; }
   }
   let passing = null;
   for (const a of walkers()) {
     v.set(a.x, a.mesh.position.y + 0.65 * state.map.scale, a.z).project(camera);
     const d = Math.hypot(((v.x + 1) / 2) * state.w - x, ((1 - v.y) / 2) * state.h - y);
-    if (d < nearest) { nearest = d; passing = a; }
+    if (v.z < 1 && d < nearest) { nearest = d; passing = a; }
   }
   if (passing) return approach(passing);
   if (best) return visit(best.id);
@@ -763,14 +857,43 @@ const close = () => state.map.spots.map((s) => [Math.hypot(s.at[0] - hero.x, s.a
 let wheelAt = 0;
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
-  if (state.dream || e.timeStamp - wheelAt < 180 || Math.abs(e.deltaY) < 4) return;
+  if (state.dream || walk.active() || e.timeStamp - wheelAt < 180 || Math.abs(e.deltaY) < 4) return;
   wheelAt = e.timeStamp;
   setLevel(state.level + (e.deltaY < 0 ? 1 : -1));
 }, { passive: false });
 
+const WASD = { w: 'arrowup', a: 'arrowleft', s: 'arrowdown', d: 'arrowright' };
+// By the place of the key, so that they are together on every keyboard and in every alphabet.
+const STEER = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'turnleft', ArrowRight: 'turnright' };
+/** Keys of the walker's own view. True when the key was one of them. */
+function walkKey(e) {
+  const way = STEER[e.code], onButton = e.target.closest?.('button');
+  if (way) {
+    e.preventDefault();
+    if (e.repeat) return true; // a key held since before a conversation does not end it
+    game.freeWalk();
+    walk.key(way, true);
+    return true;
+  }
+  if (e.code === 'KeyE') {
+    e.preventDefault();
+    if (e.repeat) return true;
+    // In a conversation, the first thing to say, and then what can be done there.
+    if (state.spot) { const say = $('i-talk').hidden ? null : $('i-talk').querySelector('button'); if (say) say.click(); else if ($('i-act').hidden) closeSpot(); else act(); } else touch();
+    return true;
+  }
+  if (e.code === 'Space' && !(onButton && state.spot)) {
+    e.preventDefault();
+    if (!e.repeat) walk.jump();
+    return true;
+  }
+  // The keys of the map have no use here.
+  return ['q', '+', '=', '-', 't'].includes(e.key.toLowerCase());
+}
 addEventListener('keydown', (e) => {
   if ($('panel').open || state.dream || e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key.toLowerCase();
+  if (walk.active() && walkKey(e)) return;
+  const k = WASD[e.key.toLowerCase()] || e.key.toLowerCase();
   if (k.startsWith('arrow')) {
     e.preventDefault();
     if (state.spot) closeSpot();
@@ -781,8 +904,8 @@ addEventListener('keydown', (e) => {
   const onButton = e.target.closest?.('button');
   const go = {
     q: () => rotate(-1), e: () => rotate(1), '+': () => setLevel(state.level + 1), '=': () => setLevel(state.level + 1), '-': () => setLevel(state.level - 1),
-    t: () => { state.tilt = 1 - state.tilt; }, n: () => game.setNight(!state.night), m: game.toggleSound, escape: closeSpot,
-    ...(onButton ? {} : { enter: () => { if (state.spot) { if ($('i-act').hidden) closeSpot(); else act(); } else { const s = close(); if (s) openSpot(s.id); else if (near.walker) approach(near.walker); } } }),
+    t: () => { state.tilt = 1 - state.tilt; }, v: () => game.setView(state.walk ? 'above' : 'eyes'), n: () => game.setNight(!state.night), m: game.toggleSound, escape: closeSpot,
+    ...(onButton ? {} : { enter: () => { if (walk.active() && !state.spot) touch(); else if (state.spot) { if ($('i-act').hidden) closeSpot(); else act(); } else { const s = close(); if (s) openSpot(s.id); else if (near.walker) approach(near.walker); } } }),
   }[k];
   if (go) { e.preventDefault(); go(); }
 });
@@ -791,8 +914,9 @@ self.goBack = () => {
   if (state.dream) $('q-exit').click(); else if ($('panel').open) $('panel').close(); else if (state.spot) closeSpot(); else return false;
   return true;
 };
-addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => keys.clear());
+addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(WASD[k] || k); if (STEER[e.code]) walk.key(STEER[e.code], false); });
+addEventListener('blur', () => { keys.clear(); walk.stop(); });
+$('panel').addEventListener('close', () => walk.relock());
 for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => audio.wake(), { capture: true });
 
 $('c-left').onclick = () => rotate(-1);
@@ -800,6 +924,7 @@ $('c-right').onclick = () => rotate(1);
 $('c-in').onclick = () => setLevel(state.level + 1);
 $('c-out').onclick = () => setLevel(state.level - 1);
 $('c-tilt').onclick = () => { state.tilt = 1 - state.tilt; };
+$('c-view').onclick = () => { closeSpot(); showPerspective(game); };
 $('c-night').onclick = () => game.setNight(!state.night);
 $('c-sound').onclick = game.toggleSound;
 $('b-dream').onclick = () => { closeSpot(); showPractice(game); };
@@ -822,7 +947,7 @@ function frame(ms) {
   last = time;
   const k = calm.matches ? 1 : 1 - Math.exp(-dt * 7), still = calm.matches ? 0 : time;
   if (state.dream && !calm.matches) state.turn += dt * 0.012;
-  state.yaw = lerp(state.yaw, Math.PI / 4 + (state.turn * Math.PI) / 2, k);
+  if (walk.active()) state.yaw = walk.view.yaw + Math.PI; else state.yaw = lerp(state.yaw, baseYaw(), k);
   state.pitch = lerp(state.pitch, TILTS[state.tilt], k);
   state.zoom = lerp(state.zoom, zoomFor(state.level), k);
   moveHero(dt, time);
@@ -834,13 +959,13 @@ function frame(ms) {
     state.nightK = Math.abs(state.nightK - night) < 0.01 ? night : lerp(state.nightK, night, k);
     applyLight();
   }
-  placeCamera();
+  placeCamera(dt);
   moveActors(state.map, calm.matches ? 0 : dt, still);
   arrival.move(calm.matches ? 0 : dt, dt, still);
   state.map.world.flow(still);
   movePins();
   moveNear();
-  follow(dt, { map: state.id, x: hero.x, z: hero.z, facing: hero.facing, turn: state.turn, walking: !!hero.step, night: state.night, busy: arrival.busy() || !!state.spot || !!state.dream || state.busy || $('panel').open });
+  follow(dt, { map: state.id, x: hero.x, z: hero.z, facing: hero.facing, turn: state.turn, walking: hero.moving, night: state.night, busy: arrival.busy() || !!state.spot || !!state.dream || state.busy || $('panel').open });
   renderer.render(scene, camera);
 }
 
@@ -852,6 +977,8 @@ async function start() {
     $('fade').classList.add('off');
     return;
   }
+  walk.init(game);
+  scene.add(walk.dome);
   resize();
   game.dress({});
   const id = location.hash.slice(1);

@@ -51,7 +51,6 @@ button.main{color:#fff3d6;background:linear-gradient(#ab3a35,#7d2030)}
 button.win.main{box-shadow:inset 2px 2px 0 #e08a63,inset -2px -2px 0 #4f1222}
 #camera{position:fixed;right:var(--r);bottom:var(--b);display:grid;grid-template-columns:repeat(2,46px);gap:6px}
 #camera .win{width:46px;height:46px;padding:0;display:grid;place-items:center}
-#c-sound{grid-column:1/-1;width:auto!important}
 svg{width:24px;height:24px;display:block}
 #info{position:fixed;left:50%;bottom:var(--b);transform:translateX(-50%);width:min(680px,calc(100vw - 270px));padding:16px 20px 12px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;max-height:48dvh;overflow:auto}
 #i-face{width:124px;height:124px;background:radial-gradient(circle at 50% 35%,#8fa9c9,#4a5686);border:2px solid var(--edge);box-shadow:0 0 0 2px #c79a4b}
@@ -87,6 +86,24 @@ svg{width:24px;height:24px;display:block}
 #tale{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:min(620px,calc(100vw - 40px));margin:0;padding:12px 28px;text-align:center;text-wrap:balance;color:#fff6dc;background:#1b1735d0;border-block:1px solid #d9b45a;font-size:21px;line-height:1.4;pointer-events:none;animation:come .8s}
 .me{position:fixed;left:0;top:0;pointer-events:none;color:#fff6dc;font:700 16px/1.1 var(--head);text-shadow:0 1px 2px #1b1030,0 0 5px #1b1030,0 0 5px #1b1030}
 .dreaming :is(#banner,#menu,#camera,#pins,#info,#guide,#near,#tale){display:none!important}
+
+/* Seen with the walker's own eyes */
+#stick,#jump{display:none;position:fixed;bottom:calc(var(--b) + 14px);z-index:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#fff6dc;background:#1b173599;border:2px solid #d9b45acc;border-radius:50%}
+#stick{left:calc(var(--l) + 10px);width:132px;height:132px;place-items:center}
+#stick i{width:56px;height:56px;border-radius:50%;background:#d9b45ad9;border:2px solid #fff3c4;pointer-events:none}
+#jump{right:calc(var(--r) + 14px);bottom:calc(var(--b) + 40px);width:78px;height:78px;padding:0;place-items:center}
+#jump svg{width:34px;height:34px}#jump:active{background:#d9b45ad9}
+.walking:not(.reading) :is(#stick,#jump){display:grid}
+.walking :is(#c-left,#c-right,#c-in,#c-out,#c-tilt){display:none}
+.walking #camera{grid-template-columns:46px}
+.walking #near{left:50%;top:auto;bottom:calc(var(--b) + 128px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:48px;max-width:calc(100vw - 40px);padding:8px 20px;font-size:18px}
+#near kbd{font:700 16px/1 var(--head);padding:5px 9px;color:var(--ink);background:var(--paper);border:1px solid var(--edge)}
+.walking #guide{top:calc(var(--t) + 92px);bottom:auto}
+.walking:has(#hint) #guide{visibility:hidden}
+.walking::after{content:"";position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff6dccc;box-shadow:0 0 0 1px #1b103088;pointer-events:none}
+.walking.reading::after,.dreaming.walking::after{display:none}
+@media(hover:hover) and (pointer:fine){.walking:not(.reading) :is(#stick,#jump){display:none}}
+@media(pointer:coarse){#near kbd{display:none}.walking #camera{grid-template-columns:repeat(3,46px);bottom:auto;top:calc(var(--t) + 62px)}}
 
 dialog{margin:auto;width:min(680px,calc(100vw - 24px));max-height:min(80dvh,760px);padding:22px 26px;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#0d0f26a8}
@@ -166,8 +183,8 @@ output{color:var(--soft)}
   h1{font-size:24px}#subtitle{font-size:15px}#banner{padding:7px 14px 8px}
   #menu{max-width:none;top:calc(var(--t) + 66px);left:var(--l);right:var(--r);justify-content:flex-start;gap:5px}
   #menu button{padding:6px 4px;font-size:16px;min-height:42px;flex:1 1 auto}
-  #camera{grid-template-columns:repeat(7,1fr);left:var(--l);right:var(--r);gap:5px}
-  #camera .win{width:100%}#c-sound{grid-column:auto}
+  #camera{grid-template-columns:repeat(8,1fr);left:var(--l);right:var(--r);gap:5px}
+  #camera .win{width:100%}
   #guide{right:var(--r);max-width:none;bottom:calc(var(--b) + 54px);font-size:17px;padding-left:16px;justify-content:space-between}
   #info{width:auto;right:var(--r);bottom:calc(var(--b) + 54px);padding:12px 14px 6px;gap:2px 12px;max-height:52dvh}
   #info h2{font-size:21px}#i-face{width:84px;height:84px}
@@ -184,3 +201,4 @@ output{color:var(--soft)}
 @media(max-width:400px){#menu{gap:3px}#menu button{padding:6px 1px;font-size:14px}#q-foot{gap:6px;padding-inline:8px}#q-foot button{gap:5px;padding:8px 9px;font-size:16px}}
 @media(max-height:520px) and (min-width:701px){#info{padding:10px 14px 4px;max-height:62dvh}#info h2{font-size:20px}#i-face{width:90px;height:90px}body{font-size:16px}#i-talk{margin-top:0}#i-talk button,#i-foot button{font-size:16px;min-height:38px}#guide{font-size:17px}#subtitle{display:none}#stand canvas{height:200px;width:160px}#look{grid-template-columns:160px 1fr}#q-text{font-size:20px;padding:10px 16px;min-height:0}}
 @media(prefers-reduced-motion:reduce){#fade,#q-text{transition:none}#guide,#tale{animation:none}}
+@media(max-width:700px){.walking #camera{left:auto;top:calc(var(--t) + 120px);bottom:auto;grid-template-columns:46px}.walking #camera .win{width:46px}.walking #guide{top:calc(var(--t) + 120px);right:calc(var(--r) + 58px)}.walking #near{bottom:calc(var(--b) + 164px)}.walking #hint{width:calc(100vw - 140px)}.walking #tale{left:var(--l);right:calc(var(--r) + 58px);width:auto;transform:none}.walking #info{bottom:var(--b);max-height:56dvh}}
