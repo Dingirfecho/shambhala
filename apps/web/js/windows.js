@@ -3,7 +3,7 @@ import { LANGS, t } from './i18n.js';
 import { $, button, el, store } from './dom.js';
 import { KALAPA_SPOTS, KINGDOM_SPOTS, PASS_SPOTS } from './maps.js';
 import { DHARMA_KINGS, KALKI_KINGS } from './kings.js';
-import { BACKS, BEADS, BEARDS, CLOTHS, COUTURE, EYES, FACES, FORMS, HAIRS, HAIR_STYLES, HATS, LEGS, NECKS, PATTERNS, randomLook, ROBES, SHOES, SHORT, SKINS, STONES } from './people.js';
+import { BACKS, BEAD_ORDER, BEADS, BEARDS, CLOTHS, COUTURE, EYES, FACES, FORMS, HAIRS, HAIR_STYLES, HATS, LEGS, NECKS, PATTERNS, randomLook, ROBES, SHOES, SHORT, SKINS, STONES } from './people.js';
 import { BEINGS, GROUPS, startOf } from './beings.js';
 import { portrait, preview } from './studio.js';
 import { guide, PACES, setGuide } from './guide.js';
@@ -139,7 +139,7 @@ export function showCreator(game, focus, first, then) {
     },
     extras: () => {
       const all = {
-        hat: show3('hat', c.hats, HATS, c.hat), face: show3('face', c.faces, FACES, c.face), neck: pick('neck', c.necks, NECKS), back: pick('back', c.backs, BACKS), stone: tint('stone', STONES), beads: tint('beads', BEADS),
+        hat: show3('hat', c.hats, HATS, c.hat), face: show3('face', c.faces, FACES, c.face), neck: pick('neck', c.necks, NECKS), back: pick('back', c.backs, BACKS), stone: tint('stone', STONES), beads: choose(c.beads, BEAD_ORDER.map((i) => colours(BEADS, c.beads)[i]), look.beads, set('beads')),
       };
       return Object.keys(all).sort((a, b) => (b === focus) - (a === focus)).map((k) => all[k]);
     },

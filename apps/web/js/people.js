@@ -13,7 +13,9 @@ export const HAIRS = ['#1d1720', '#3b2419', '#6d4224', '#a8692f', '#d9ab57', '#a
 export const EYES = ['#7a4630', '#c08a2e', '#3f8a5c', '#3b78c0', '#7d56b0', '#b03a36', '#7c8492'];
 export const CLOTHS = ['#f1ece2', '#a83a3a', '#7a2440', '#d9992b', '#3f8a5c', '#2f8f8c', '#3b5db0', '#5d4790', '#d47a9c', '#2c2a3d', '#e3c25a', '#e8876a', '#7fc4cf', '#6f7d3c', '#8a5a34', '#c3bfd2'];
 export const STONES = ['#dff4ff', '#f7b9d4', '#b89cf0', '#8fe0c8', '#ffd982'];
-export const BEADS = ['#6b3a22', '#a83a3a', '#e9e2d4', '#2f8f8c', '#22202c'];
+// Saved characters keep the number of their mala: new colours go at the end, and BEAD_ORDER says how they are shown.
+export const BEADS = ['#6b3a22', '#c62f2f', '#f6f2e8', '#2f8f8c', '#17151c', '#f0bd2c', '#2c9a4b'];
+export const BEAD_ORDER = [2, 5, 6, 1, 4, 0, 3]; // white, yellow, green, red and black first, then wood and turquoise
 export const FORMS = ['f', 'm', 'n'];
 export const HAIR_STYLES = ['shaved', 'short', 'bob', 'long', 'topknot', 'bun', 'braids', 'curly', 'waves', 'pony', 'buns', 'afro', 'mohawk', 'locs', 'side', 'veil'];
 export const BEARDS = ['none', 'short', 'long', 'moustache', 'goatee', 'braided'];

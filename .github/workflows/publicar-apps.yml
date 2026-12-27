@@ -210,12 +210,29 @@ jobs:
           path: apps/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 7
 
+      - name: Preparar la clave de Google Play
+        if: inputs.subir_play
+        env:
+          PLAY: ${{ secrets.GOOGLE_PLAY_STORE }}
+        run: |
+          # Acepta el JSON solo o pegado detrás del nombre del secret; nunca muestra su contenido
+          node -e '
+            const v = process.env.PLAY, i = v.indexOf("{");
+            let ok = false;
+            try { const j = JSON.parse(v.slice(i, v.lastIndexOf("}") + 1)); ok = i >= 0 && !!j.client_email && !!j.private_key; if (ok) require("fs").writeFileSync(process.env.RUNNER_TEMP + "/play.json", JSON.stringify(j), { mode: 0o600 }); } catch {}
+            if (!ok) { console.log("::error::GOOGLE_PLAY_STORE no contiene el JSON de la cuenta de servicio (empieza con { y trae client_email y private_key)"); process.exit(1); }
+          '
+
       - name: Subir a Google Play
         if: inputs.subir_play
         uses: r0adkll/upload-google-play@v1
         with:
-          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_STORE }}
+          serviceAccountJson: ${{ runner.temp }}/play.json
           packageName: ${{ env.APP_ID }}
           releaseFiles: apps/android/app/build/outputs/bundle/release/app-release.aab
           track: ${{ inputs.pista_android }}
           status: ${{ inputs.estado_android }}
+
+      - name: Borrar la clave de Google Play
+        if: always()
+        run: rm -f "$RUNNER_TEMP/play.json"
