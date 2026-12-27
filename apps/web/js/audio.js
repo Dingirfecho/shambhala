@@ -238,11 +238,13 @@ const VOLUME = 1.15;
 // In the apps, the music rests while the person is somewhere else, unless a practice is going on.
 addEventListener('away', ({ detail }) => { if (!ctx) return; if (!detail) ctx.resume(); else if (document.getElementById('practice').hidden) ctx.suspend(); });
 
+let seenAt = 0, seenTime = 0;
 /** Browsers only allow sound after a touch or a key. */
 export function wake() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    if (self.NATIVE && navigator.audioSession) navigator.audioSession.type = 'playback'; // heard with the iPhone's silent switch on, like any music app
     ctx = new AC();
     band = new Band(ctx);
     band.master.gain.value = quiet ? 0 : VOLUME;
@@ -251,6 +253,10 @@ export function wake() {
     if (want) begin(want);
   }
   if (ctx.state !== 'running') ctx.resume();
+  // After a call or an alarm, an iPhone can say that the sound is running while its clock stands still.
+  else if (seenAt && performance.now() - seenAt > 1000 && ctx.currentTime === seenTime) ctx.suspend().then(() => ctx.resume()).catch(() => {});
+  seenAt = performance.now();
+  seenTime = ctx.currentTime;
 }
 
 function begin(name) {

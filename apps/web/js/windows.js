@@ -76,7 +76,7 @@ function gallery(legend, options, value, change, lookOf, full) {
 }
 
 // The apps, offered only on the web. Add the App Store address here when Apple approves it.
-const STORES = [['Google Play', 'https://play.google.com/store/apps/details?id=com.vajrakula.shambhala']];
+const STORES = [['App Store', 'https://apps.apple.com/app/id6851880045'], ['Google Play', 'https://play.google.com/store/apps/details?id=com.vajrakula.shambhala']];
 function stores() {
   if (self.NATIVE) return [];
   const p = el('p', t.ui.getApp, 'stores');

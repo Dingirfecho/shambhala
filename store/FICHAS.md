@@ -8,7 +8,7 @@ Los textos largos están en `store/texts/<idioma>.md`. Lo marcado con **(Federic
 |---|---|
 | Nombre | Dreaming of Shambhala |
 | Identificador | com.vajrakula.shambhala |
-| Versión | 1.0.0 |
+| Versión | 1.0.1 |
 | Idioma principal | English (U.S.) |
 | Categoría | App Store: Lifestyle, segunda Education. Google Play: Lifestyle |
 | Precio | Gratis, sin compras ni publicidad |

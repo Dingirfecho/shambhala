@@ -40,7 +40,9 @@ En GitHub: Actions, **Publicar apps**, Run workflow.
 
 ## Cuando una app ya esté en la tienda
 
-Los enlaces a las tiendas aparecen solo en la web, al crear el personaje y en Más. Se cargan en `STORES`, en `apps/web/js/windows.js`. Ya está el de Google Play; falta sumar el del App Store cuando Apple la apruebe: https://apps.apple.com/app/id6851880045
+Los enlaces a las tiendas aparecen solo en la web, al crear el personaje y en Más. Se cargan en `STORES`, en `apps/web/js/windows.js`. Ya están los dos: Google Play y App Store (aprobada el 26/12/2026).
+
+Las novedades de cada versión y el texto para Apple están en `store/NOVEDADES-<versión>.md`.
 
 ## Qué poner en las fichas
 
