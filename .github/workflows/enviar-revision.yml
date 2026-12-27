@@ -1,0 +1,69 @@
+# Envía a las tiendas una versión ya probada. Se lanza a mano: Actions → "Enviar a revisión" → Run workflow.
+# Con "ver" solo muestra el estado; con "enviar" manda el build de TestFlight a Apple y la prueba interna a producción en Google Play.
+# Las novedades y las notas salen de store/NOVEDADES-<versión>.md. Usa los mismos secrets que "Publicar apps".
+name: Enviar a revisión
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "Ver el estado o enviar"
+        type: choice
+        options: [ver, enviar]
+        default: ver
+      tienda:
+        description: "Tienda"
+        type: choice
+        options: [ambas, apple, google]
+        default: ambas
+      version:
+        description: "Versión, por ejemplo 1.0.1"
+        required: true
+      build_iphone:
+        description: "Build de TestFlight"
+        required: true
+      codigo_android:
+        description: "versionCode de la prueba interna"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: enviar-revision
+  cancel-in-progress: false
+
+env:
+  MODO: ${{ inputs.modo }}
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  google:
+    if: inputs.tienda != 'apple'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - env:
+          PLAY: ${{ secrets.GOOGLE_PLAY_STORE }}
+          CODIGO: ${{ inputs.codigo_android }}
+        run: node scripts/enviar-revision.mjs google "$MODO" "$VERSION" "$CODIGO"
+
+  apple:
+    if: inputs.tienda != 'google'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - env:
+          P8: ${{ secrets.APPLE_APP_STORE }}
+          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          BUILD: ${{ inputs.build_iphone }}
+        run: node scripts/enviar-revision.mjs apple "$MODO" "$VERSION" "$BUILD"
